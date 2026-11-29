@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #fafaf7;
+    color: #132217;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+html.a11y-large {
+  font-size: 112.5%;
+}
+
+html.a11y-xlarge {
+  font-size: 125%;
+}
+
+html.a11y-high-contrast body {
+  background-color: #ffffff;
+  color: #000000;
+}
+
+html.a11y-high-contrast .border-\[\#DCE4D7\],
+html.a11y-high-contrast .border-\[\#E8EFE4\] {
+  border-color: #132217 !important;
+}
+
+html.a11y-high-contrast .text-\[\#5A6B5F\],
+html.a11y-high-contrast .text-\[\#47544B\] {
+  color: #132217 !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

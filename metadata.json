@@ -1,0 +1,6 @@
+{
+  "name": "KrishiConnect",
+  "description": "Smart Farming & Agriculture Ecosystem — From Seed to Harvest and Beyond.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
