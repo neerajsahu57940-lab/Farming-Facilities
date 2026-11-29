@@ -7,11 +7,9 @@ import {
   ChevronDown,
   CloudRain,
   CloudSun,
-  Droplets,
   FlaskConical,
   Headset,
   Heart,
-  Landmark,
   Leaf,
   Milk,
   Plane,
@@ -21,7 +19,6 @@ import {
   Smartphone,
   Star,
   Tractor,
-  TrendingUp,
   Users,
   Wallet,
   Wheat,
@@ -40,6 +37,7 @@ import {
   WEATHER_7_DAY,
 } from '../data/platformData';
 import { IconRenderer } from './IconRenderer';
+import { ProductVisualCard } from './ProductVisualFallback';
 
 interface HomeSectionsProps {
   location: string;
@@ -47,6 +45,7 @@ interface HomeSectionsProps {
   onAddToCart: (product: MarketplaceProduct) => void;
   wishlist: MarketplaceProduct[];
   onToggleWishlist: (product: MarketplaceProduct) => void;
+  onOpenVoiceAi?: (initialTopic?: string) => void;
 }
 
 export const HomeSections: React.FC<HomeSectionsProps> = ({
@@ -55,6 +54,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
   onAddToCart,
   wishlist,
   onToggleWishlist,
+  onOpenVoiceAi,
 }) => {
   // Interactive inline homepage states
   const [quickCropRec, setQuickCropRec] = useState<'Black Cotton' | 'Alluvial' | 'Red Loamy'>('Black Cotton');
@@ -63,6 +63,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
   const [quickYieldQ, setQuickYieldQ] = useState(20);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mandiFilter, setMandiFilter] = useState('All');
+  const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
   const filteredMandis =
     mandiFilter === 'All'
@@ -84,10 +85,20 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               AI Farming &amp; Voice Assistant — Powered by Gemini
             </h2>
             <p className="text-sm text-[#D7E6DC] max-w-2xl leading-relaxed">
-              Ask about fertilizer timing, pest thresholds, weed control, or irrigation schedules in English, Hindi, Marathi, or Punjabi — with spoken audio playback.
+              Ask about fertilizer timing, pest thresholds, weed control, or irrigation schedules across all 23 Indian languages — with spoken audio playback.
             </p>
           </div>
           <div className="lg:col-span-5 flex flex-wrap lg:justify-end gap-3">
+            {onOpenVoiceAi && (
+              <button
+                type="button"
+                onClick={() => onOpenVoiceAi()}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-[#132217] hover:bg-[#F2F5F0] font-semibold text-sm transition-colors cursor-pointer"
+              >
+                <Smartphone className="w-4 h-4 text-[#15803D]" />
+                <span>Speak &amp; Get Detailed Answer</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onNavigate('ai-assistant')}
@@ -105,12 +116,20 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
       <section className="bg-white py-14 border-b border-[#DCE4D7]">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-5">
-            <img
-              src={GENERATED_IMAGES.aiDisease}
-              alt="Agronomist inspecting crop leaves with digital scanner"
-              referrerPolicy="no-referrer"
-              className="w-full h-72 object-cover rounded-2xl border border-[#DCE4D7]"
-            />
+            {!failedImgs['aiDisease'] ? (
+              <img
+                src={GENERATED_IMAGES.aiDisease}
+                alt="Agronomist inspecting crop leaves with digital scanner"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedImgs((p) => ({ ...p, aiDisease: true }))}
+                className="w-full h-72 object-cover rounded-2xl border border-[#DCE4D7]"
+              />
+            ) : (
+              <div className="w-full h-72 rounded-2xl border border-[#DCE4D7] bg-[#F2F5F0] flex flex-col items-center justify-center text-center p-6">
+                <Leaf className="w-10 h-10 text-[#15803D] mb-2" />
+                <p className="text-sm font-semibold text-[#132217]">AI Leaf &amp; Pest Vision Scanner</p>
+              </div>
+            )}
           </div>
           <div className="lg:col-span-7 space-y-4">
             <p className="text-xs font-semibold text-[#15803D]">Instant Leaf &amp; Pest Vision Scan</p>
@@ -292,17 +311,15 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                   className="min-w-[260px] max-w-[260px] bg-white border border-[#DCE4D7] rounded-2xl overflow-hidden flex flex-col justify-between shrink-0 hover:shadow-md transition-shadow"
                 >
                   <div>
-                    <div className="relative h-36 bg-[#F2F5F0] flex items-center justify-center overflow-hidden">
-                      {product.image ? (
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Leaf className="w-8 h-8 text-[#15803D]/50" />
-                      )}
+                    <div className="relative h-40 bg-[#F2F5F0] flex items-center justify-center overflow-hidden">
+                      <ProductVisualCard
+                        id={product.id}
+                        name={product.name}
+                        category={product.category}
+                        image={product.image}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-cover"
+                      />
                       <button
                         type="button"
                         aria-label="Toggle Wishlist"
@@ -355,19 +372,29 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {MARKETPLACE_PRODUCTS.slice(0, 3).map((item) => (
-              <div key={item.id} className="p-4 rounded-2xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-center justify-between gap-4">
-                <div className="space-y-1">
+              <div key={item.id} className="p-4 rounded-2xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-center justify-between gap-3">
+                <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#DCE4D7] bg-white shrink-0">
+                  <ProductVisualCard
+                    id={item.id}
+                    name={item.name}
+                    category={item.category}
+                    image={item.image}
+                    className="w-full h-full"
+                    imgClassName="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="space-y-1 min-w-0 flex-1">
                   <p className="text-[11px] font-medium text-[#15803D]">{item.category} · {item.unit}</p>
-                  <h3 className="text-sm font-bold text-[#132217]">{item.name}</h3>
-                  <p className="text-xs text-[#5A6B5F]">{item.shortSpec}</p>
-                  <p className="font-mono font-bold text-sm text-[#132217] pt-1 tabular-nums">
+                  <h3 className="text-sm font-bold text-[#132217] line-clamp-1">{item.name}</h3>
+                  <p className="text-xs text-[#5A6B5F] line-clamp-1">{item.shortSpec}</p>
+                  <p className="font-mono font-bold text-sm text-[#132217] pt-0.5 tabular-nums">
                     ₹{item.price.toLocaleString('en-IN')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onAddToCart(item)}
-                  className="px-3 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold shrink-0"
+                  className="px-3 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold shrink-0 cursor-pointer"
                 >
                   Add
                 </button>
@@ -414,7 +441,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                   type="number"
                   min="1"
                   value={quickAcres}
-                  onChange={(e) => setQuickAcres(Math.max(1, Number(e.target.value)))}
+                  onChange={(e) => setQuickAcres(Math.max(1, Number(e.target.value) || 1))}
                   className="w-20 px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] font-mono font-bold"
                 />
               </div>
@@ -510,12 +537,20 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           {/* 17. Drone & Equipment Booking */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-white border border-[#DCE4D7] rounded-2xl p-6">
             <div className="lg:col-span-5">
-              <img
-                src={GENERATED_IMAGES.droneService}
-                alt="Precision agricultural spray drone over paddy fields"
-                referrerPolicy="no-referrer"
-                className="w-full h-56 object-cover rounded-xl border border-[#DCE4D7]"
-              />
+              {!failedImgs['droneService'] ? (
+                <img
+                  src={GENERATED_IMAGES.droneService}
+                  alt="Precision agricultural spray drone over paddy fields"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedImgs((p) => ({ ...p, droneService: true }))}
+                  className="w-full h-56 object-cover rounded-xl border border-[#DCE4D7]"
+                />
+              ) : (
+                <div className="w-full h-56 rounded-xl border border-[#DCE4D7] bg-[#F2F5F0] flex flex-col items-center justify-center text-center p-4">
+                  <Plane className="w-9 h-9 text-[#15803D] mb-2" />
+                  <p className="text-xs font-semibold text-[#132217]">Precision Drone Spraying</p>
+                </div>
+              )}
             </div>
             <div className="lg:col-span-7 space-y-4">
               <p className="text-xs font-semibold text-[#15803D]">IRCTC &amp; MakeMyTrip Inspired Booking</p>
@@ -619,12 +654,19 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
             <div className="space-y-3">
               <Milk className="w-6 h-6 text-[#15803D]" />
               <h2 className="font-display font-bold text-xl text-[#132217]">21. Dairy &amp; Livestock</h2>
-              <img
-                src={GENERATED_IMAGES.dairyFarm}
-                alt="Modern dairy farm cattle"
-                referrerPolicy="no-referrer"
-                className="w-full h-28 object-cover rounded-xl border border-[#DCE4D7]"
-              />
+              {!failedImgs['dairyFarm'] ? (
+                <img
+                  src={GENERATED_IMAGES.dairyFarm}
+                  alt="Modern dairy farm cattle"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedImgs((p) => ({ ...p, dairyFarm: true }))}
+                  className="w-full h-28 object-cover rounded-xl border border-[#DCE4D7]"
+                />
+              ) : (
+                <div className="w-full h-28 rounded-xl border border-[#DCE4D7] bg-white flex items-center justify-center">
+                  <Milk className="w-7 h-7 text-[#15803D]" />
+                </div>
+              )}
               <p className="text-xs text-[#47544B]">
                 Manage Gir &amp; Murrah milk logs, green fodder rations, vaccination reminders, and vet booking.
               </p>
@@ -653,11 +695,11 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           <div className="lg:col-span-4 grid grid-cols-2 gap-3 text-xs">
             <div>
               <label className="font-semibold text-[#3D4E42]">Acres</label>
-              <input type="number" min="1" value={quickExpenseAcres} onChange={(e) => setQuickExpenseAcres(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="1" value={quickExpenseAcres} onChange={(e) => setQuickExpenseAcres(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-semibold text-[#3D4E42]">Yield (q/Acre)</label>
-              <input type="number" min="1" value={quickYieldQ} onChange={(e) => setQuickYieldQ(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="1" value={quickYieldQ} onChange={(e) => setQuickYieldQ(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
           </div>
           <div className="lg:col-span-3 flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-2">

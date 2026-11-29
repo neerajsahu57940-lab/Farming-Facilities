@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Heart, Minus, Plus, ShoppingBag, Trash2, X, CheckCircle2 } from 'lucide-react';
 import { CartItem, MarketplaceProduct } from '../types';
+import { ProductVisualCard } from './ProductVisualFallback';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleDemoCheckout = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!customerName.trim() || !deliveryVillage.trim()) return;
     const refId = `KC-ORD-DEMO-${Math.floor(1000 + Math.random() * 9000)}`;
     setOrderPreview(refId);
     onClearCart();
@@ -120,8 +122,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {cart.map(({ product, quantity }) => (
                   <div
                     key={product.id}
-                    className="p-3.5 rounded-xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-start justify-between gap-3"
+                    className="p-3 rounded-xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-start justify-between gap-3"
                   >
+                    <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DCE4D7] bg-white shrink-0">
+                      <ProductVisualCard
+                        id={product.id}
+                        name={product.name}
+                        category={product.category}
+                        image={product.image}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-cover"
+                      />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-medium text-[#5A6B5F]">
                         {product.category} · {product.unit}
@@ -179,9 +191,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {wishlist.map((prod) => (
                 <div
                   key={prod.id}
-                  className="p-3.5 rounded-xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-center justify-between gap-3"
+                  className="p-3 rounded-xl border border-[#DCE4D7] bg-[#FAFAF7] flex items-center justify-between gap-3"
                 >
-                  <div className="min-w-0">
+                  <div className="w-11 h-11 rounded-lg overflow-hidden border border-[#DCE4D7] bg-white shrink-0">
+                    <ProductVisualCard
+                      id={prod.id}
+                      name={prod.name}
+                      category={prod.category}
+                      image={prod.image}
+                      className="w-full h-full"
+                      imgClassName="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-[#132217] truncate">{prod.name}</p>
                     <p className="text-xs font-mono text-[#15803D] mt-0.5 tabular-nums">
                       ₹{prod.price.toLocaleString('en-IN')} / {prod.unit}

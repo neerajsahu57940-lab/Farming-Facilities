@@ -16,6 +16,7 @@ import {
   EXPERTS_LIST,
   GENERATED_IMAGES,
 } from '../../data/platformData';
+import { ProductVisualCard } from '../ProductVisualFallback';
 
 interface BookingsPageProps {
   initialTab: BookingTab;
@@ -38,6 +39,12 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
 }) => {
   const [tab, setTab] = useState<BookingTab>(initialTab);
   const [farmLoc, setFarmLoc] = useState(location);
+  const [droneImgFailed, setDroneImgFailed] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+    setLatestPreview(null);
+  }, [initialTab]);
 
   useEffect(() => {
     setFarmLoc(location);
@@ -80,6 +87,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
 
   const confirmDemoBooking = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanLocation = farmLoc.trim() || location;
     let record: BookingRecord;
 
     if (tab === 'drone') {
@@ -89,7 +97,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
         type: 'drone',
         title: `Drone: ${droneService}`,
         provider: prov.name,
-        location: farmLoc,
+        location: cleanLocation,
         date,
         slot,
         areaOrDuration: `${droneAcres} Acres`,
@@ -105,7 +113,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
         type: 'expert',
         title: `${consultType} with ${exp.name}`,
         provider: exp.title,
-        location: farmLoc,
+        location: cleanLocation,
         date,
         slot,
         areaOrDuration: '30 min Session',
@@ -120,7 +128,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
         type: 'equipment',
         title: eq.name,
         provider: eq.provider,
-        location: farmLoc,
+        location: cleanLocation,
         date,
         slot,
         areaOrDuration: `${rentalDays} Day(s)`,
@@ -135,7 +143,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
         type: 'farm-service',
         title: farmServiceType,
         provider: 'KrishiConnect Verified Hub',
-        location: farmLoc,
+        location: cleanLocation,
         date,
         slot,
         areaOrDuration: `${farmServiceUnits} Unit(s)/Acres`,
@@ -207,12 +215,19 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
           {tab === 'drone' && (
             <div className="space-y-4">
               <div className="flex items-center gap-4 pb-4 border-b border-[#EEF3EB]">
-                <img
-                  src={GENERATED_IMAGES.droneService}
-                  alt="Agricultural hexacopter drone spraying fields"
-                  referrerPolicy="no-referrer"
-                  className="w-24 h-16 object-cover rounded-xl border border-[#DCE4D7] shrink-0"
-                />
+                {!droneImgFailed ? (
+                  <img
+                    src={GENERATED_IMAGES.droneService}
+                    alt="Agricultural hexacopter drone spraying fields"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDroneImgFailed(true)}
+                    className="w-24 h-16 object-cover rounded-xl border border-[#DCE4D7] shrink-0"
+                  />
+                ) : (
+                  <div className="w-24 h-16 rounded-xl border border-[#DCE4D7] bg-[#F2F5F0] flex items-center justify-center shrink-0">
+                    <Plane className="w-6 h-6 text-[#15803D]" />
+                  </div>
+                )}
                 <div>
                   <h2 className="font-display font-bold text-lg text-[#132217]">Step 1: Configure Drone Operation</h2>
                   <p className="text-xs text-[#5A6B5F]">Select spray formulation, acreage, and compare pilot packages</p>
@@ -231,7 +246,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
                 </div>
                 <div>
                   <label className="font-semibold text-[#2F3F34]">Farm Area (Acres)</label>
-                  <input type="number" min="1" max="100" value={droneAcres} onChange={(e) => setDroneAcres(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
+                  <input type="number" min="1" max="100" value={droneAcres} onChange={(e) => setDroneAcres(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
                 </div>
               </div>
 
@@ -299,28 +314,40 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
           {tab === 'equipment' && (
             <div className="space-y-4">
               <h2 className="font-display font-bold text-lg text-[#132217]">Step 1: Select Machinery &amp; Duration</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {EQUIPMENT_RENTALS.map((eq) => (
                   <button
                     key={eq.id}
                     type="button"
                     onClick={() => setSelectedEquipId(eq.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-colors ${
+                    className={`rounded-xl border text-left overflow-hidden transition-colors flex flex-col ${
                       selectedEquipId === eq.id ? 'border-[#15803D] bg-[#EBF3E8]' : 'border-[#DCE4D7] bg-[#FAFAF7]'
                     }`}
                   >
-                    <p className="text-[11px] font-medium text-[#5A6B5F]">{eq.type} · {eq.availability}</p>
-                    <p className="text-sm font-bold text-[#132217]">{eq.name}</p>
-                    <p className="text-xs text-[#47544B] mt-1">{eq.specs}</p>
-                    <p className="text-xs font-mono font-bold text-[#15803D] mt-2 tabular-nums">
-                      ₹{eq.ratePerDay.toLocaleString('en-IN')}/day · ₹{eq.ratePerHour}/hr
-                    </p>
+                    <div className="h-36 w-full bg-[#F2F5F0] border-b border-[#DCE4D7]/60 overflow-hidden">
+                      <ProductVisualCard
+                        id={eq.id}
+                        name={eq.name}
+                        category={eq.type}
+                        image={eq.image}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-3.5">
+                      <p className="text-[11px] font-medium text-[#5A6B5F]">{eq.type} · {eq.availability}</p>
+                      <p className="text-sm font-bold text-[#132217]">{eq.name}</p>
+                      <p className="text-xs text-[#47544B] mt-1">{eq.specs}</p>
+                      <p className="text-xs font-mono font-bold text-[#15803D] mt-2 tabular-nums">
+                        ₹{eq.ratePerDay.toLocaleString('en-IN')}/day · ₹{eq.ratePerHour}/hr
+                      </p>
+                    </div>
                   </button>
                 ))}
               </div>
               <div className="max-w-xs text-xs">
                 <label className="font-semibold text-[#2F3F34]">Rental Duration (Days)</label>
-                <input type="number" min="1" max="30" value={rentalDays} onChange={(e) => setRentalDays(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
+                <input type="number" min="1" max="30" value={rentalDays} onChange={(e) => setRentalDays(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
               </div>
             </div>
           )}
@@ -347,7 +374,7 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
               </div>
               <div className="max-w-xs text-xs">
                 <label className="font-semibold text-[#2F3F34]">Units / Plots / Acres</label>
-                <input type="number" min="1" value={farmServiceUnits} onChange={(e) => setFarmServiceUnits(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
+                <input type="number" min="1" value={farmServiceUnits} onChange={(e) => setFarmServiceUnits(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE4D7] font-mono text-sm" />
               </div>
             </div>
           )}

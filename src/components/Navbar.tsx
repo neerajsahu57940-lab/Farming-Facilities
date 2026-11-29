@@ -17,6 +17,7 @@ import {
   CalendarCheck,
   UserCircle,
   Search,
+  Mic,
 } from 'lucide-react';
 import {
   AccessibilitySettings,
@@ -46,6 +47,7 @@ interface NavbarProps {
   user: UserSession | null;
   onOpenAuth: () => void;
   onLogout: () => void;
+  onOpenVoiceAi: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -64,6 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   user,
   onOpenAuth,
   onLogout,
+  onOpenVoiceAi,
 }) => {
   const t = TRANSLATIONS[language];
   const currentLangObj = INDIA_LANGUAGES.find((l) => l.code === language) || INDIA_LANGUAGES[0];
@@ -487,21 +490,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-white/95 backdrop-blur-md border-t border-[#DCE4D7] grid grid-cols-4"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-white/95 backdrop-blur-md border-t border-[#DCE4D7] grid grid-cols-5"
       >
-        <button type="button" onClick={() => handleNavClick('home')} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${activePage === 'home' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
+        <button type="button" onClick={() => handleNavClick('home')} className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${activePage === 'home' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
           <Home className="w-4 h-4" aria-hidden="true" />
           <span>{t.bottomHome}</span>
         </button>
-        <button type="button" onClick={() => handleNavClick('services')} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${activePage === 'services' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
+        <button type="button" onClick={() => handleNavClick('services')} className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${activePage === 'services' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
           <LayoutGrid className="w-4 h-4" aria-hidden="true" />
           <span>{t.bottomServices}</span>
         </button>
-        <button type="button" onClick={() => handleNavClick('bookings', 'drone')} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${activePage === 'bookings' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
+        <button type="button" onClick={onOpenVoiceAi} className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#15803D]">
+          <Mic className="w-4 h-4" aria-hidden="true" />
+          <span>Voice AI</span>
+        </button>
+        <button type="button" onClick={() => handleNavClick('bookings', 'drone')} className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${activePage === 'bookings' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
           <CalendarCheck className="w-4 h-4" aria-hidden="true" />
           <span>{t.bottomBookings}</span>
         </button>
-        <button type="button" onClick={() => (user ? handleNavClick('dashboards') : onOpenAuth())} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${activePage === 'dashboards' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
+        <button type="button" onClick={() => (user ? handleNavClick('dashboards') : onOpenAuth())} className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${activePage === 'dashboards' ? 'text-[#15803D]' : 'text-[#5A6B5F]'}`}>
           <UserCircle className="w-4 h-4" aria-hidden="true" />
           <span>{t.bottomProfile}</span>
         </button>

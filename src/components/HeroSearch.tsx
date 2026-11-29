@@ -36,6 +36,7 @@ interface HeroSearchProps {
   location: string;
   onOpenLocationPicker: () => void;
   onNavigate: (page: PageId, bookingTab?: BookingTab) => void;
+  onOpenVoiceAi?: (initialTopic?: string) => void;
 }
 
 export const HeroSearch: React.FC<HeroSearchProps> = ({
@@ -43,6 +44,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
   location,
   onOpenLocationPicker,
   onNavigate,
+  onOpenVoiceAi,
 }) => {
   const t = TRANSLATIONS[language];
   const langMeta = INDIA_LANGUAGES.find((l) => l.code === language) || INDIA_LANGUAGES[0];
@@ -447,6 +449,16 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-[#5A6B5F]">{t.quickShortcutsLabel}</span>
+              {onOpenVoiceAi && (
+                <button
+                  type="button"
+                  onClick={() => onOpenVoiceAi()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EBF3E8] hover:bg-[#DCEAD7] text-[#15803D] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Voice AI Explain</span>
+                </button>
+              )}
               {shortcutLinks.map((sc) => (
                 <button
                   key={sc.label}

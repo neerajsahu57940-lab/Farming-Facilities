@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowLeft,
   Cpu,
-  Droplets,
   Map,
   Milk,
   Radio,
@@ -157,6 +156,7 @@ export const DairyPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) 
   ]);
   const [newMorning, setNewMorning] = useState('46');
   const [newEvening, setNewEvening] = useState('44');
+  const [dairyImgFailed, setDairyImgFailed] = useState(false);
 
   const greenFodderKg = cattleCount * 22;
   const dryRoughageKg = cattleCount * 6;
@@ -164,9 +164,15 @@ export const DairyPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) 
 
   const addLog = (e: React.FormEvent) => {
     e.preventDefault();
+    const mVal = Number(newMorning);
+    const eVal = Number(newEvening);
     setMilkLogs((prev) => [
       ...prev.slice(-5),
-      { day: 'Today', morning: Number(newMorning) || 40, evening: Number(newEvening) || 38 },
+      {
+        day: 'Today',
+        morning: Number.isFinite(mVal) && mVal >= 0 ? mVal : 40,
+        evening: Number.isFinite(eVal) && eVal >= 0 ? eVal : 38,
+      },
     ]);
   };
 
@@ -186,12 +192,20 @@ export const DairyPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) 
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-white border border-[#DCE4D7] rounded-2xl overflow-hidden">
-          <img
-            src={GENERATED_IMAGES.dairyFarm}
-            alt="Healthy Gir dairy cattle in sunlit ventilated barn"
-            referrerPolicy="no-referrer"
-            className="w-full h-48 object-cover"
-          />
+          {!dairyImgFailed ? (
+            <img
+              src={GENERATED_IMAGES.dairyFarm}
+              alt="Healthy Gir dairy cattle in sunlit ventilated barn"
+              referrerPolicy="no-referrer"
+              onError={() => setDairyImgFailed(true)}
+              className="w-full h-48 object-cover"
+            />
+          ) : (
+            <div className="w-full h-48 bg-[#F2F5F0] flex flex-col items-center justify-center">
+              <Milk className="w-9 h-9 text-[#15803D] mb-1.5" />
+              <p className="text-xs font-semibold text-[#132217]">Dairy &amp; Livestock Herd</p>
+            </div>
+          )}
           <div className="p-5 space-y-3">
             <h2 className="font-display font-bold text-lg text-[#132217]">Herd &amp; Livestock Modules</h2>
             <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -256,11 +270,11 @@ export const DairyPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <label className="text-[#5A6B5F]">Milking Animals</label>
-                  <input type="number" min="1" value={cattleCount} onChange={(e) => setCattleCount(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] font-mono" />
+                  <input type="number" min="1" value={cattleCount} onChange={(e) => setCattleCount(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] font-mono" />
                 </div>
                 <div>
                   <label className="text-[#5A6B5F]">Avg L/Animal</label>
-                  <input type="number" min="1" value={avgYieldPerAnimal} onChange={(e) => setAvgYieldPerAnimal(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] font-mono" />
+                  <input type="number" min="1" value={avgYieldPerAnimal} onChange={(e) => setAvgYieldPerAnimal(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] font-mono" />
                 </div>
               </div>
               <div className="text-xs space-y-1 pt-2 border-t border-[#EEF3EB] font-mono tabular-nums">

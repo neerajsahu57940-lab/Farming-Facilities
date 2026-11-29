@@ -15,7 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { PageId } from '../../types';
-import { INDIAN_LOCATIONS, MANDI_RECORDS, WEATHER_7_DAY } from '../../data/platformData';
+import { MANDI_RECORDS, WEATHER_7_DAY } from '../../data/platformData';
 
 export const WeatherPage: React.FC<{
   location: string;
@@ -293,31 +293,50 @@ export const MandiPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ on
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF3EB] text-sm">
-                  {filtered.map((row) => (
-                    <tr key={row.id} className="hover:bg-[#F7FAF5] transition-colors">
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-[#132217]">{row.crop}</p>
-                        <p className="text-xs text-[#5A6B5F]">{row.variety}</p>
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 px-4 text-center space-y-2">
+                        <p className="text-sm font-semibold text-[#132217]">No matching mandi records found</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchTerm('');
+                            setStateFilter('All');
+                            setCropFilter('All');
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold"
+                        >
+                          Reset Mandi Filters
+                        </button>
                       </td>
-                      <td className="py-3 px-4">
-                        <p className="font-medium text-[#132217]">{row.mandiName}</p>
-                        <p className="text-xs text-[#5A6B5F]">{row.state} · {row.distanceKm} km</p>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono text-xs text-[#47544B] tabular-nums">
-                        ₹{row.minPrice.toLocaleString('en-IN')} – ₹{row.maxPrice.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-[#132217] tabular-nums">
-                        ₹{row.modalPrice.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono text-xs tabular-nums">
-                        <span className={`inline-flex items-center gap-0.5 font-semibold ${row.changePct >= 0 ? 'text-[#15803D]' : 'text-red-700'}`}>
-                          {row.changePct >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                          {row.changePct >= 0 ? '+' : ''}{row.changePct}%
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs font-medium text-[#3D4E42]">{row.demandLevel}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    filtered.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#F7FAF5] transition-colors">
+                        <td className="py-3 px-4">
+                          <p className="font-semibold text-[#132217]">{row.crop}</p>
+                          <p className="text-xs text-[#5A6B5F]">{row.variety}</p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <p className="font-medium text-[#132217]">{row.mandiName}</p>
+                          <p className="text-xs text-[#5A6B5F]">{row.state} · {row.distanceKm} km</p>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#47544B] tabular-nums">
+                          ₹{row.minPrice.toLocaleString('en-IN')} – ₹{row.maxPrice.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-[#132217] tabular-nums">
+                          ₹{row.modalPrice.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums">
+                          <span className={`inline-flex items-center gap-0.5 font-semibold ${row.changePct >= 0 ? 'text-[#15803D]' : 'text-red-700'}`}>
+                            {row.changePct >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+                            {row.changePct >= 0 ? '+' : ''}{row.changePct}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-medium text-[#3D4E42]">{row.demandLevel}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -394,7 +413,9 @@ export const MandiPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ on
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                setSellSubmitted(true);
+                if (Number(sellQty) > 0 && Number(sellPrice) > 0) {
+                  setSellSubmitted(true);
+                }
               }}
               className="space-y-3"
             >

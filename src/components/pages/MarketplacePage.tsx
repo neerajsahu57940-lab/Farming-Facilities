@@ -7,9 +7,11 @@ import {
   Star,
   X,
   Sprout,
+  Mic,
 } from 'lucide-react';
 import { MarketplaceCategory, MarketplaceProduct, PageId } from '../../types';
 import { MARKETPLACE_PRODUCTS } from '../../data/platformData';
+import { ProductVisualCard } from '../ProductVisualFallback';
 
 const CATEGORIES: MarketplaceCategory[] = [
   'All',
@@ -30,6 +32,7 @@ interface MarketplacePageProps {
   onAddToCart: (product: MarketplaceProduct) => void;
   wishlist: MarketplaceProduct[];
   onToggleWishlist: (product: MarketplaceProduct) => void;
+  onOpenVoiceAi?: (initialTopic?: string) => void;
 }
 
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({
@@ -37,6 +40,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onAddToCart,
   wishlist,
   onToggleWishlist,
+  onOpenVoiceAi,
 }) => {
   const [selectedCat, setSelectedCat] = useState<MarketplaceCategory>('All');
   const [search, setSearch] = useState('');
@@ -125,89 +129,107 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       </div>
 
       {/* Product Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-        {filtered.map((product) => {
-          const isSaved = wishlist.some((w) => w.id === product.id);
-          return (
-            <div
-              key={product.id}
-              className="bg-white border border-[#DCE4D7] rounded-2xl overflow-hidden flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-md transition-all"
-            >
-              <div>
-                <div className="relative h-44 bg-[#F2F5F0] flex items-center justify-center overflow-hidden">
-                  {product.image ? (
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-center p-4">
-                      <Sprout className="w-10 h-10 text-[#15803D]/60 mx-auto" />
-                      <p className="text-xs font-semibold text-[#3D4E42] mt-2">{product.category}</p>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-                    onClick={() => onToggleWishlist(product)}
-                    className={`absolute top-2.5 right-2.5 p-2 rounded-lg bg-white/95 border border-[#DCE4D7] ${
-                      isSaved ? 'text-red-600' : 'text-[#5A6B5F]'
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
-
-                <div className="p-4 space-y-1.5">
-                  <p className="text-[11px] font-medium text-[#5A6B5F]">
-                    {product.category} · {product.stockStatus}
-                  </p>
-                  <button
-                    type="button"
+      {filtered.length === 0 ? (
+        <div className="bg-white border border-[#DCE4D7] rounded-2xl p-10 text-center space-y-3">
+          <Sprout className="w-9 h-9 text-[#15803D] mx-auto" />
+          <p className="text-base font-bold text-[#132217]">No matching agricultural products found</p>
+          <p className="text-xs text-[#5A6B5F]">
+            Try clearing your search term or switching back to All Categories.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCat('All');
+              setSearch('');
+            }}
+            className="px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold"
+          >
+            Reset Filters
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filtered.map((product) => {
+            const isSaved = wishlist.some((w) => w.id === product.id);
+            return (
+              <div
+                key={product.id}
+                className="bg-white border border-[#DCE4D7] rounded-2xl overflow-hidden flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-md transition-all"
+              >
+                <div>
+                  <div
                     onClick={() => setDetailProduct(product)}
-                    className="text-left font-semibold text-sm text-[#132217] hover:text-[#15803D] leading-snug line-clamp-2"
+                    className="relative h-48 bg-[#F2F5F0] flex items-center justify-center overflow-hidden cursor-pointer"
                   >
-                    {product.name}
-                  </button>
-                  <p className="text-xs text-[#5A6B5F] line-clamp-1">{product.shortSpec}</p>
-                  <div className="flex items-center gap-1.5 text-xs text-[#3D4E42] pt-1">
-                    <Star className="w-3.5 h-3.5 text-[#D97706] fill-current" />
-                    <span className="font-semibold tabular-nums">{product.rating}</span>
-                    <span className="text-[#5A6B5F] tabular-nums">({product.reviewsCount})</span>
-                    <span className="text-[#5A6B5F] truncate">· {product.seller}</span>
+                    <ProductVisualCard
+                      id={product.id}
+                      name={product.name}
+                      category={product.category}
+                      image={product.image}
+                      className="w-full h-full"
+                      imgClassName="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
+                      onClick={() => onToggleWishlist(product)}
+                      className={`absolute top-2.5 right-2.5 p-2 rounded-lg bg-white/95 border border-[#DCE4D7] ${
+                        isSaved ? 'text-red-600' : 'text-[#5A6B5F]'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-1.5">
+                    <p className="text-[11px] font-medium text-[#5A6B5F]">
+                      {product.category} · {product.stockStatus}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDetailProduct(product)}
+                      className="text-left font-semibold text-sm text-[#132217] hover:text-[#15803D] leading-snug line-clamp-2"
+                    >
+                      {product.name}
+                    </button>
+                    <p className="text-xs text-[#5A6B5F] line-clamp-1">{product.shortSpec}</p>
+                    <div className="flex items-center gap-1.5 text-xs text-[#3D4E42] pt-1">
+                      <Star className="w-3.5 h-3.5 text-[#D97706] fill-current" />
+                      <span className="font-semibold tabular-nums">{product.rating}</span>
+                      <span className="text-[#5A6B5F] tabular-nums">({product.reviewsCount})</span>
+                      <span className="text-[#5A6B5F] truncate">· {product.seller}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="px-4 pb-4 pt-2 border-t border-[#F0F4ED] flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-mono font-bold text-base text-[#132217] tabular-nums">
-                    ₹{product.price.toLocaleString('en-IN')}
-                  </span>
-                  <span className="ml-1.5 text-xs text-[#7A8A7E] line-through tabular-nums">
-                    ₹{product.mrp.toLocaleString('en-IN')}
-                  </span>
+                <div className="px-4 pb-4 pt-2 border-t border-[#F0F4ED] flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-base text-[#132217] tabular-nums">
+                      ₹{product.price.toLocaleString('en-IN')}
+                    </span>
+                    <span className="ml-1.5 text-xs text-[#7A8A7E] line-through tabular-nums">
+                      ₹{product.mrp.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onAddToCart(product)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onAddToCart(product)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <ShoppingCart className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </button>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Product Detail Modal */}
       {detailProduct && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#DCE4D7] rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white border border-[#DCE4D7] rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-[#5A6B5F]">
@@ -225,25 +247,53 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="h-56 w-full rounded-xl overflow-hidden border border-[#DCE4D7] bg-[#F2F5F0]">
+              <ProductVisualCard
+                id={detailProduct.id}
+                name={detailProduct.name}
+                category={detailProduct.category}
+                image={detailProduct.image}
+                className="w-full h-full"
+                imgClassName="w-full h-full object-cover"
+              />
+            </div>
+
             <p className="text-sm text-[#3D4E42] leading-relaxed">{detailProduct.description}</p>
             <p className="text-xs font-medium text-[#15803D]">{detailProduct.shortSpec}</p>
-            <div className="pt-3 border-t border-[#E8EFE4] flex items-center justify-between">
+            <div className="pt-3 border-t border-[#E8EFE4] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="font-mono font-bold text-2xl text-[#132217] tabular-nums">
                   ₹{detailProduct.price.toLocaleString('en-IN')}
                 </span>
                 <span className="ml-2 text-xs text-[#5A6B5F]">per {detailProduct.unit}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onAddToCart(detailProduct);
-                  setDetailProduct(null);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-sm font-semibold"
-              >
-                Add to Cart
-              </button>
+              <div className="flex items-center gap-2">
+                {onOpenVoiceAi && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prodName = detailProduct.name;
+                      setDetailProduct(null);
+                      onOpenVoiceAi(`Explain in detail how to use ${prodName}, exact dosage or setup, precautions, and best crop stage.`);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#15803D] bg-[#EBF3E8] hover:bg-[#DCEAD7] text-[#15803D] text-xs font-semibold cursor-pointer"
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>Ask AI Usage</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddToCart(detailProduct);
+                    setDetailProduct(null);
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-sm font-semibold cursor-pointer"
+                >
+                  Add to Cart
+                </button>
+              </div>
             </div>
           </div>
         </div>

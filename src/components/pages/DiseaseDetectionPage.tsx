@@ -38,6 +38,7 @@ export const DiseaseDetectionPage: React.FC<DiseaseDetectionPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DiseaseAnalysis | null>(null);
+  const [sampleImgFailed, setSampleImgFailed] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -79,8 +80,14 @@ export const DiseaseDetectionPage: React.FC<DiseaseDetectionPageProps> = ({
           language,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const raw = await res.text();
+      let data: { error?: string; analysis?: DiseaseAnalysis } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.analysis) {
         setError(data?.error || 'Could not analyze leaf image.');
       } else {
         setResult(data.analysis);
@@ -201,12 +208,20 @@ export const DiseaseDetectionPage: React.FC<DiseaseDetectionPageProps> = ({
         <div className="lg:col-span-7 bg-white border border-[#DCE4D7] rounded-2xl p-6">
           {!result ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
-              <img
-                src={GENERATED_IMAGES.aiDisease}
-                alt="Agronomist scanning field leaf"
-                referrerPolicy="no-referrer"
-                className="w-full h-56 object-cover rounded-xl border border-[#DCE4D7]"
-              />
+              {!sampleImgFailed ? (
+                <img
+                  src={GENERATED_IMAGES.aiDisease}
+                  alt="Agronomist scanning field leaf"
+                  referrerPolicy="no-referrer"
+                  onError={() => setSampleImgFailed(true)}
+                  className="w-full h-56 object-cover rounded-xl border border-[#DCE4D7]"
+                />
+              ) : (
+                <div className="w-full h-56 rounded-xl border border-[#DCE4D7] bg-[#F2F5F0] flex flex-col items-center justify-center text-center p-4">
+                  <Leaf className="w-10 h-10 text-[#15803D] mb-2" />
+                  <p className="text-xs font-semibold text-[#132217]">Crop Leaf Pathology Scanner</p>
+                </div>
+              )}
               <div className="space-y-3">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D]">
                   <Leaf className="w-4 h-4" /> Field Photography Tips

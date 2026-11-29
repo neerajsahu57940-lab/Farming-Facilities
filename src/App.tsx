@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   AccessibilitySettings,
   BookingRecord,
@@ -48,6 +48,7 @@ import {
 import { BookingsPage } from './components/pages/BookingsPage';
 import { DairyPage, TechPage } from './components/pages/TechDairyPages';
 import { DashboardsPage } from './components/pages/DashboardsPage';
+import { VoiceAiAssistant } from './components/VoiceAiAssistant';
 
 export default function App() {
   const [activePage, setActivePage] = useState<PageId>('home');
@@ -63,6 +64,13 @@ export default function App() {
   const [user, setUser] = useState<UserSession | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [voiceAiOpen, setVoiceAiOpen] = useState(false);
+  const [voicePrompt, setVoicePrompt] = useState<string | null>(null);
+
+  const openVoiceAi = (initialTopic?: string) => {
+    setVoicePrompt(initialTopic ?? null);
+    setVoiceAiOpen(true);
+  };
 
   const [cart, setCart] = useState<CartItem[]>([
     { product: MARKETPLACE_PRODUCTS[0], quantity: 1 },
@@ -234,6 +242,7 @@ export default function App() {
           setUser(null);
           showToast('Signed out of demo session');
         }}
+        onOpenVoiceAi={() => openVoiceAi()}
       />
 
       <main className="flex-1">
@@ -244,6 +253,7 @@ export default function App() {
               location={location}
               onOpenLocationPicker={() => setLocationPickerOpen(true)}
               onNavigate={navigate}
+              onOpenVoiceAi={openVoiceAi}
             />
             <QuickAccessSection language={language} onNavigate={navigate} />
             <ExploreCategoriesSection language={language} onNavigate={navigate} />
@@ -253,6 +263,7 @@ export default function App() {
               onAddToCart={handleAddToCart}
               wishlist={wishlist}
               onToggleWishlist={handleToggleWishlist}
+              onOpenVoiceAi={openVoiceAi}
             />
           </>
         )}
@@ -285,6 +296,7 @@ export default function App() {
             onAddToCart={handleAddToCart}
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
+            onOpenVoiceAi={openVoiceAi}
           />
         )}
 
@@ -369,10 +381,21 @@ export default function App() {
         onClearCart={() => setCart([])}
       />
 
+      <VoiceAiAssistant
+        isOpen={voiceAiOpen}
+        onOpen={() => openVoiceAi()}
+        onClose={() => setVoiceAiOpen(false)}
+        language={language}
+        location={location}
+        initialPrompt={voicePrompt}
+        onConsumeInitialPrompt={() => setVoicePrompt(null)}
+        onNavigate={navigate}
+      />
+
       {toast && (
         <div
           role="status"
-          className="fixed bottom-18 md:bottom-6 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#132217] text-white text-xs font-semibold shadow-lg border border-white/10"
+          className="fixed bottom-18 md:bottom-20 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#132217] text-white text-xs font-semibold shadow-lg border border-white/10"
         >
           {toast}
         </div>

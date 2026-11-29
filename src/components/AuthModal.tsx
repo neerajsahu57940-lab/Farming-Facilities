@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, ShieldCheck, UserCheck } from 'lucide-react';
 import { UserRole, UserSession } from '../types';
 import { INDIAN_LOCATIONS } from '../data/platformData';
@@ -28,6 +28,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentUs
   const [farmSize, setFarmSize] = useState(String(currentUser?.farmSizeAcres || 8.5));
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setName(currentUser?.name || 'Rajeshwar Patel');
+    setPhone(currentUser?.phone || '+91 98260 44120');
+    setEmail(currentUser?.email || 'rajeshwar.farm@example.in');
+    setLocation(currentUser?.location || INDIAN_LOCATIONS[0]);
+    setRole(currentUser?.role || 'farmer');
+    setFarmSize(String(currentUser?.farmSizeAcres || 8.5));
+    setError('');
+  }, [isOpen, currentUser]);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -37,13 +48,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentUs
       return;
     }
     setError('');
+    const parsedFarmSize = Number(farmSize);
     onLogin({
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim(),
-      location,
+      location: location.trim() || INDIAN_LOCATIONS[0],
       role,
-      farmSizeAcres: Number(farmSize) || 5,
+      farmSizeAcres: Number.isFinite(parsedFarmSize) && parsedFarmSize > 0 ? parsedFarmSize : 5,
     });
     onClose();
   };

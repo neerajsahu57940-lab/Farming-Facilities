@@ -155,19 +155,19 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
               <label className="font-medium text-[#47544B]">Nitrogen (kg/ha)</label>
-              <input type="number" value={soilN} onChange={(e) => setSoilN(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={soilN} onChange={(e) => setSoilN(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Phosphorus (kg/ha)</label>
-              <input type="number" value={soilP} onChange={(e) => setSoilP(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={soilP} onChange={(e) => setSoilP(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Potassium (kg/ha)</label>
-              <input type="number" value={soilK} onChange={(e) => setSoilK(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={soilK} onChange={(e) => setSoilK(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Soil pH</label>
-              <input type="number" step="0.1" value={soilPh} onChange={(e) => setSoilPh(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" max="14" step="0.1" value={soilPh} onChange={(e) => setSoilPh(Math.min(14, Math.max(0, Number(e.target.value) || 0)))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
           </div>
 
@@ -314,14 +314,15 @@ export const FinancePage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
   const netProfit = grossRevenue - totalExpense;
   const roiPct = totalExpense > 0 ? Math.round((netProfit / totalExpense) * 100) : 0;
 
-  const monthlyRate = interestRate / 12 / 100;
+  const safeTenure = Math.max(1, tenureMonths);
+  const monthlyRate = Math.max(0, interestRate) / 12 / 100;
   const emi =
     monthlyRate > 0
       ? Math.round(
-          (loanAmount * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
-            (Math.pow(1 + monthlyRate, tenureMonths) - 1)
+          (loanAmount * monthlyRate * Math.pow(1 + monthlyRate, safeTenure)) /
+            (Math.pow(1 + monthlyRate, safeTenure) - 1)
         )
-      : Math.round(loanAmount / tenureMonths);
+      : Math.round(loanAmount / safeTenure);
 
   const premiumRate = insSeason === 'Kharif' ? 0.02 : insSeason === 'Rabi' ? 0.015 : 0.05;
   const farmerPremium = Math.round(sumInsuredPerAcre * acres * premiumRate);
@@ -357,33 +358,33 @@ export const FinancePage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
             <div>
               <label className="font-medium text-[#47544B]">Cultivated Acres</label>
-              <input type="number" min="1" value={acres} onChange={(e) => setAcres(Math.max(1, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="1" value={acres} onChange={(e) => setAcres(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Seed Cost / Acre (₹)</label>
-              <input type="number" value={seedCost} onChange={(e) => setSeedCost(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={seedCost} onChange={(e) => setSeedCost(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Fertilizer &amp; Spray / Acre (₹)</label>
-              <input type="number" value={fertCost} onChange={(e) => setFertCost(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={fertCost} onChange={(e) => setFertCost(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Labour &amp; Harvesting / Acre (₹)</label>
-              <input type="number" value={labourCost} onChange={(e) => setLabourCost(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={labourCost} onChange={(e) => setLabourCost(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Tractor &amp; Irrigation / Acre (₹)</label>
-              <input type="number" value={irrEquipCost} onChange={(e) => setIrrEquipCost(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={irrEquipCost} onChange={(e) => setIrrEquipCost(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Expected Yield (q/Acre)</label>
-              <input type="number" value={expectedYieldQ} onChange={(e) => setExpectedYieldQ(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" value={expectedYieldQ} onChange={(e) => setExpectedYieldQ(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
           </div>
 
           <div className="max-w-xs text-xs">
             <label className="font-medium text-[#47544B]">Expected Selling Price (₹ / Quintal)</label>
-            <input type="number" value={expectedRate} onChange={(e) => setExpectedRate(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+            <input type="number" min="0" value={expectedRate} onChange={(e) => setExpectedRate(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
           </div>
         </div>
 
@@ -418,15 +419,15 @@ export const FinancePage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
           <div className="grid grid-cols-3 gap-3 text-xs">
             <div>
               <label className="font-medium text-[#47544B]">Loan (₹)</label>
-              <input type="number" step="10000" value={loanAmount} onChange={(e) => setLoanAmount(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" step="10000" value={loanAmount} onChange={(e) => setLoanAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Rate (% p.a.)</label>
-              <input type="number" step="0.5" value={interestRate} onChange={(e) => setInterestRate(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" step="0.5" value={interestRate} onChange={(e) => setInterestRate(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Months</label>
-              <input type="number" step="6" min="6" value={tenureMonths} onChange={(e) => setTenureMonths(Math.max(6, Number(e.target.value)))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" step="6" min="6" value={tenureMonths} onChange={(e) => setTenureMonths(Math.max(6, Number(e.target.value) || 6))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
           </div>
           <div className="p-4 rounded-xl bg-[#FAFAF7] border border-[#E8EFE4] flex items-center justify-between">
@@ -435,8 +436,8 @@ export const FinancePage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
               <p className="font-mono font-bold text-2xl text-[#15803D] tabular-nums">₹{emi.toLocaleString('en-IN')}/mo</p>
             </div>
             <div className="text-right text-xs text-[#47544B] font-mono tabular-nums">
-              <p>Total Payable: ₹{(emi * tenureMonths).toLocaleString('en-IN')}</p>
-              <p>Total Interest: ₹{Math.max(0, emi * tenureMonths - loanAmount).toLocaleString('en-IN')}</p>
+              <p>Total Payable: ₹{(emi * safeTenure).toLocaleString('en-IN')}</p>
+              <p>Total Interest: ₹{Math.max(0, emi * safeTenure - loanAmount).toLocaleString('en-IN')}</p>
             </div>
           </div>
         </div>
@@ -454,7 +455,7 @@ export const FinancePage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
             </div>
             <div>
               <label className="font-medium text-[#47544B]">Sum Insured / Acre (₹)</label>
-              <input type="number" step="1000" value={sumInsuredPerAcre} onChange={(e) => setSumInsuredPerAcre(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
+              <input type="number" min="0" step="1000" value={sumInsuredPerAcre} onChange={(e) => setSumInsuredPerAcre(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full px-3 py-2 rounded-lg border border-[#DCE4D7] font-mono" />
             </div>
           </div>
           <div className="p-4 rounded-xl bg-[#FAFAF7] border border-[#E8EFE4] flex items-center justify-between">

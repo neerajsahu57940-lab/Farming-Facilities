@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -46,6 +46,12 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
   onOpenAuth,
 }) => {
   const [activeRole, setActiveRole] = useState<UserRole>(user?.role || 'farmer');
+
+  useEffect(() => {
+    if (user?.role) {
+      setActiveRole(user.role);
+    }
+  }, [user?.role]);
   const [tasks, setTasks] = useState([
     { id: 't1', text: 'Apply 2nd split Urea on Plot A Wheat (21 DAS)', done: true },
     { id: 't2', text: 'Inspect Plot B Cotton underside leaves for whitefly', done: false },

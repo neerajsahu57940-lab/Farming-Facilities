@@ -329,8 +329,8 @@ export const AboutPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ on
         <p className="text-sm text-[#47544B] mt-2">From pre-sowing soil lab interpretation to harvest selling and PMFBY insurance planning.</p>
       </div>
       <div className="bg-white border border-[#DCE4D7] rounded-2xl p-6">
-        <p className="font-mono font-bold text-2xl text-[#15803D]">4 Indian Languages</p>
-        <p className="text-sm text-[#47544B] mt-2">Instant UI and AI Agronomy switching across English, Hindi, Marathi, and Punjabi.</p>
+        <p className="font-mono font-bold text-2xl text-[#15803D]">23 Indian Languages</p>
+        <p className="text-sm text-[#47544B] mt-2">Pan-India accessibility across all 28 States, 8 Union Territories, and 22 Scheduled Languages plus English.</p>
       </div>
       <div className="bg-white border border-[#DCE4D7] rounded-2xl p-6">
         <p className="font-mono font-bold text-2xl text-[#15803D]">5 Role Dashboards</p>
@@ -358,8 +358,14 @@ export const ContactPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, phone, district, topic, message }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const raw = await res.text();
+      let data: { error?: string; referenceId?: string } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.referenceId) {
         setError(data.error || 'Could not submit inquiry.');
       } else {
         setTicketId(data.referenceId);
