@@ -1,6 +1,42 @@
 import { LanguageCode } from '../types';
 import { INDIA_LANGUAGES } from '../data/translations';
 
+export async function fetchAiJsonWithRetry<T extends { error?: string }>(
+  url: string,
+  body: Record<string, unknown>,
+  maxAttempts = 2
+): Promise<{ ok: boolean; status: number; data: T }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const raw = await res.text();
+      let data = {} as T;
+      try {
+        data = JSON.parse(raw) as T;
+      } catch {
+        data = {} as T;
+      }
+      const isTransient = res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504;
+      if (isTransient && attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 650));
+        continue;
+      }
+      return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 650));
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Network error contacting AI service.');
+}
+
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -22,23 +58,15 @@ export async function transcribeAudioBlob(
   language: LanguageCode
 ): Promise<string> {
   const audioBase64 = await blobToBase64(blob);
-  const res = await fetch('/api/ai/transcribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const { ok, data } = await fetchAiJsonWithRetry<{ transcript?: string; error?: string }>(
+    '/api/ai/transcribe',
+    {
       audioBase64,
       mimeType: blob.type || 'audio/webm',
       language,
-    }),
-  });
-  const raw = await res.text();
-  let data: { transcript?: string; error?: string } = {};
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    data = {};
-  }
-  if (!res.ok || !data.transcript) {
+    }
+  );
+  if (!ok || !data.transcript) {
     throw new Error(data.error || 'Could not transcribe voice input.');
   }
   return data.transcript;
@@ -48,19 +76,12 @@ export async function requestTtsAudio(
   text: string,
   language: LanguageCode
 ): Promise<{ audioBase64: string; mimeType: string }> {
-  const res = await fetch('/api/ai/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, language }),
-  });
-  const raw = await res.text();
-  let data: { audioBase64?: string; mimeType?: string; error?: string } = {};
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    data = {};
-  }
-  if (!res.ok || !data.audioBase64) {
+  const { ok, data } = await fetchAiJsonWithRetry<{
+    audioBase64?: string;
+    mimeType?: string;
+    error?: string;
+  }>('/api/ai/tts', { text, language });
+  if (!ok || !data.audioBase64) {
     throw new Error(data.error || 'Unable to generate spoken audio.');
   }
   return {

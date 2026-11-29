@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { LanguageCode, PageId } from '../../types';
 import { GENERATED_IMAGES } from '../../data/platformData';
+import { fetchAiJsonWithRetry } from '../../utils/voiceAi';
 
 interface DiseaseAnalysis {
   diseaseName: string;
@@ -69,25 +70,17 @@ export const DiseaseDetectionPage: React.FC<DiseaseDetectionPageProps> = ({
     setError(null);
 
     try {
-      const res = await fetch('/api/ai/disease-detect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: previewUrl,
-          mimeType,
-          cropName,
-          symptoms,
-          language,
-        }),
+      const { ok, data } = await fetchAiJsonWithRetry<{
+        error?: string;
+        analysis?: DiseaseAnalysis;
+      }>('/api/ai/disease-detect', {
+        imageBase64: previewUrl,
+        mimeType,
+        cropName,
+        symptoms,
+        language,
       });
-      const raw = await res.text();
-      let data: { error?: string; analysis?: DiseaseAnalysis } = {};
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        data = {};
-      }
-      if (!res.ok || !data.analysis) {
+      if (!ok || !data.analysis) {
         setError(data?.error || 'Could not analyze leaf image.');
       } else {
         setResult(data.analysis);

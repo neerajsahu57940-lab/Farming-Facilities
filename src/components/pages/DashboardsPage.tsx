@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   ArrowLeft,
   Bell,
   CalendarCheck,
   CheckCircle2,
+  MapPin,
   Package,
   Plane,
   Shield,
@@ -21,8 +22,15 @@ import {
   UserSession,
 } from '../../types';
 import { MANDI_RECORDS, MARKETPLACE_PRODUCTS } from '../../data/platformData';
+import {
+  getRegionalMandiRecords,
+  getRegionalWeather7Day,
+  getStateAgroProfile,
+} from '../../data/regionalAgronomy';
 
 interface DashboardsPageProps {
+  location: string;
+  onOpenLocationPicker: () => void;
   user: UserSession | null;
   bookings: BookingRecord[];
   notifications: NotificationItem[];
@@ -39,6 +47,8 @@ const ROLE_TABS: Array<{ id: UserRole; label: string }> = [
 ];
 
 export const DashboardsPage: React.FC<DashboardsPageProps> = ({
+  location,
+  onOpenLocationPicker,
   user,
   bookings,
   notifications,
@@ -47,14 +57,23 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
 }) => {
   const [activeRole, setActiveRole] = useState<UserRole>(user?.role || 'farmer');
 
+  const { parsed, profile } = useMemo(() => getStateAgroProfile(location), [location]);
+  const weatherDays = useMemo(() => getRegionalWeather7Day(location), [location]);
+  const regionalMandis = useMemo(() => getRegionalMandiRecords(location, MANDI_RECORDS), [location]);
+  const todayWeather = weatherDays[0];
+  const peakRainDay = useMemo(
+    () => [...weatherDays].sort((a, b) => b.rainProbPct - a.rainProbPct)[0],
+    [weatherDays]
+  );
+
   useEffect(() => {
     if (user?.role) {
       setActiveRole(user.role);
     }
   }, [user?.role]);
   const [tasks, setTasks] = useState([
-    { id: 't1', text: 'Apply 2nd split Urea on Plot A Wheat (21 DAS)', done: true },
-    { id: 't2', text: 'Inspect Plot B Cotton underside leaves for whitefly', done: false },
+    { id: 't1', text: 'Apply 2nd split Urea on Plot A crop (21 DAS)', done: true },
+    { id: 't2', text: 'Inspect Plot B leaf undersides for sucking pests', done: false },
     { id: 't3', text: 'Download Soil Health Card PDF before subsidy filing', done: false },
   ]);
 
@@ -73,17 +92,28 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
             Role-Based Ecosystem Dashboards
           </h1>
           <p className="text-xs text-[#5A6B5F] mt-0.5">
-            Demo Workspace · Switch between Farmer, Seller, Agriculture Expert, Service Provider &amp; Admin consoles
+            Demo Workspace for {parsed.place}, {parsed.state} · Switch between Farmer, Seller, Expert, Provider &amp; Admin consoles
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAuth}
-          className="px-4 py-2 rounded-xl border border-[#DCE4D7] bg-white hover:bg-[#F2F5F0] text-xs font-semibold text-[#132217]"
-        >
-          {user ? `Signed in: ${user.name}` : 'Sign In / Customize Profile'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenLocationPicker}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE4D7] bg-white hover:border-[#15803D] text-xs font-semibold text-[#132217] cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+            <span className="max-w-[200px] truncate">{location}</span>
+            <span className="text-[#15803D]">Change</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="px-4 py-2 rounded-xl border border-[#DCE4D7] bg-white hover:bg-[#F2F5F0] text-xs font-semibold text-[#132217]"
+          >
+            {user ? `Signed in: ${user.name}` : 'Sign In / Customize Profile'}
+          </button>
+        </div>
       </div>
 
       {/* Role Switcher */}
@@ -114,7 +144,9 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
               <p className="font-mono font-bold text-2xl text-[#132217] mt-1 tabular-nums">
                 {user?.farmSizeAcres || 8.5} Acres
               </p>
-              <p className="text-xs text-[#15803D] mt-1">3 Active Crops · Wheat, Gram, Onion</p>
+              <p className="text-xs text-[#15803D] mt-1 truncate">
+                {profile.primaryCrops.slice(0, 3).join(', ')}
+              </p>
             </div>
             <div className="bg-white border border-[#DCE4D7] rounded-2xl p-5">
               <p className="text-xs text-[#5A6B5F] flex items-center gap-1.5"><Wallet className="w-4 h-4 text-[#B45309]" /> Season Expenses (Demo)</p>
@@ -124,24 +156,30 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
             <div className="bg-white border border-[#DCE4D7] rounded-2xl p-5">
               <p className="text-xs text-[#5A6B5F] flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-[#15803D]" /> Est. Net Profit (Demo)</p>
               <p className="font-mono font-bold text-2xl text-[#15803D] mt-1 tabular-nums">₹1,84,500</p>
-              <p className="text-xs text-[#5A6B5F] mt-1">Projected Rabi + Zaid Margin</p>
+              <p className="text-xs text-[#5A6B5F] mt-1">{parsed.state} Regional Benchmark</p>
             </div>
             <div className="bg-white border border-[#DCE4D7] rounded-2xl p-5">
               <p className="text-xs text-[#5A6B5F] flex items-center gap-1.5"><CalendarCheck className="w-4 h-4 text-[#15803D]" /> Crop Health &amp; Weather</p>
-              <p className="font-mono font-bold text-2xl text-[#132217] mt-1 tabular-nums">29°C · Good</p>
-              <p className="text-xs text-[#5A6B5F] mt-1">NDVI Avg 0.72 · Rain Day 4</p>
+              <p className="font-mono font-bold text-2xl text-[#132217] mt-1 tabular-nums">
+                {todayWeather.tempMax}°C · {todayWeather.condition.split(' ')[0]}
+              </p>
+              <p className="text-xs text-[#5A6B5F] mt-1">
+                NDVI Avg {profile.ndviBase} · Peak Rain {peakRainDay.day} ({peakRainDay.rainProbPct}%)
+              </p>
             </div>
           </div>
 
           {/* Crop Progress + Expense Chart + Upcoming Tasks */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 bg-white border border-[#DCE4D7] rounded-2xl p-6 space-y-5">
-              <h2 className="font-display font-bold text-lg text-[#132217]">My Crops &amp; Growth Progress</h2>
+              <h2 className="font-display font-bold text-lg text-[#132217]">
+                My Crops &amp; Growth Progress ({parsed.place})
+              </h2>
               <div className="space-y-4">
                 {[
-                  { name: 'Plot A · Sharbati Wheat (4 Acres)', stage: 'Tillering · Day 42/130', pct: 32, health: 'Healthy' },
-                  { name: 'Plot C · Desi Chana (2.5 Acres)', stage: 'Pod Initiation · Day 68/110', pct: 62, health: 'Healthy' },
-                  { name: 'Plot D · Red Onion (2 Acres)', stage: 'Bulb Bulking · Day 85/130', pct: 65, health: 'Needs Drip' },
+                  { name: `Plot A · ${profile.primaryCrops[0] || 'Wheat'} (4 Acres)`, stage: 'Vegetative · Day 42/130', pct: 32, health: 'Healthy' },
+                  { name: `Plot C · ${profile.primaryCrops[1] || 'Pulses'} (2.5 Acres)`, stage: 'Flowering / Pod Set · Day 68/110', pct: 62, health: 'Healthy' },
+                  { name: `Plot D · ${profile.primaryCrops[2] || 'Vegetables'} (2 Acres)`, stage: 'Active Fill · Day 85/130', pct: 65, health: profile.moistureBase < 30 ? 'Needs Drip' : 'Optimal' },
                 ].map((c) => (
                   <div key={c.name} className="space-y-1.5">
                     <div className="flex justify-between text-xs">
@@ -156,13 +194,15 @@ export const DashboardsPage: React.FC<DashboardsPageProps> = ({
               </div>
 
               <div className="pt-4 border-t border-[#EEF3EB]">
-                <h3 className="text-sm font-bold text-[#132217] mb-3">Nearby Mandi Snapshot (Demo)</h3>
+                <h3 className="text-sm font-bold text-[#132217] mb-3">
+                  Nearby Mandi Snapshot ({parsed.state})
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {MANDI_RECORDS.slice(0, 3).map((m) => (
+                  {regionalMandis.slice(0, 3).map((m) => (
                     <div key={m.id} className="p-3 rounded-xl bg-[#FAFAF7] border border-[#E8EFE4] text-xs">
                       <p className="font-semibold text-[#132217]">{m.crop}</p>
-                      <p className="text-[#5A6B5F]">{m.mandiName}</p>
-                      <p className="font-mono font-bold text-sm text-[#15803D] mt-1 tabular-nums">₹{m.modalPrice}/q</p>
+                      <p className="text-[#5A6B5F] truncate">{m.mandiName} · {m.distanceKm} km</p>
+                      <p className="font-mono font-bold text-sm text-[#15803D] mt-1 tabular-nums">₹{m.modalPrice.toLocaleString('en-IN')}/q</p>
                     </div>
                   ))}
                 </div>

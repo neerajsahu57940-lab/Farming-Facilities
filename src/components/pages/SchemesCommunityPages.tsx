@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
   Phone,
   Mail,
   MapPin,
+  Landmark,
 } from 'lucide-react';
 import { BookingTab, CommunityPost, PageId } from '../../types';
 import {
@@ -18,9 +19,15 @@ import {
   FARMER_STORIES,
   GOVT_SCHEMES,
 } from '../../data/platformData';
+import { getStateAgroProfile } from '../../data/regionalAgronomy';
 import { IconRenderer } from '../IconRenderer';
 
-export const SchemesPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ onNavigate }) => {
+export const SchemesPage: React.FC<{
+  location: string;
+  onOpenLocationPicker: () => void;
+  onNavigate: (page: PageId) => void;
+}> = ({ location, onOpenLocationPicker, onNavigate }) => {
+  const { parsed, profile } = useMemo(() => getStateAgroProfile(location), [location]);
   const [cat, setCat] = useState<string>('All');
   const [landHolding, setLandHolding] = useState<'small' | 'medium' | 'tenant'>('small');
   const [hasAadhaarBank, setHasAadhaarBank] = useState(true);
@@ -30,26 +37,67 @@ export const SchemesPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ 
 
   return (
     <div className="max-w-[1240px] mx-auto px-4 lg:px-8 py-8 pb-24 space-y-6">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+          </button>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
+            Government Agricultural Schemes &amp; Subsidies
+          </h1>
+          <p className="text-xs text-[#5A6B5F] mt-1">
+            Central welfare portals + State agricultural DBT highlight for {parsed.place}, {parsed.state}
+          </p>
+        </div>
+
         <button
           type="button"
-          onClick={() => onNavigate('home')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3"
+          onClick={onOpenLocationPicker}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DCE4D7] bg-white hover:border-[#15803D] text-xs font-semibold text-[#132217] cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+          <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+          <span className="max-w-[210px] truncate">{location}</span>
+          <span className="text-[#15803D]">Change</span>
         </button>
-        <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
-          Government Agricultural Schemes &amp; Subsidies
-        </h1>
-        <p className="text-xs text-[#5A6B5F] mt-1">
-          Central and state welfare benefits, eligibility checklists, and official government portal links
-        </p>
+      </div>
+
+      {/* State-Specific Flagship Scheme Banner */}
+      <div className="bg-[#132217] text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 max-w-2xl">
+          <p className="text-[11px] font-semibold text-[#BBF7D0] flex items-center gap-1.5">
+            <Landmark className="w-3.5 h-3.5" /> Active State Highlight · {parsed.state}
+          </p>
+          <h2 className="font-display font-bold text-lg text-white">
+            {profile.stateSchemeName}
+          </h2>
+          <p className="text-xs text-[#D7E6DC] leading-relaxed">
+            {profile.stateSchemeBenefit}
+          </p>
+        </div>
+        <div className="flex flex-col items-start sm:items-end gap-1.5">
+          <span className="text-[11px] font-mono text-[#BBF7D0]">
+            Portal: {profile.stateSchemePortal}
+          </span>
+          <a
+            href={`https://${profile.stateSchemePortal}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] hover:bg-[#16A34A] text-white text-xs font-semibold"
+          >
+            <span>Open {parsed.state} Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
 
       {/* Quick Eligibility Screener */}
       <div className="bg-[#F2F5F0] border border-[#DCE4D7] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="font-display font-bold text-base text-[#132217]">Quick Eligibility Helper</h2>
+          <h2 className="font-display font-bold text-base text-[#132217]">Quick Eligibility Helper ({parsed.state})</h2>
           <p className="text-xs text-[#47544B]">
             {landHolding === 'tenant'
               ? 'Tenant farmers qualify for KCC & PMFBY crop insurance with valid lease agreement.'

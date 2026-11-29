@@ -11,28 +11,140 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-function getCleanApiKey(): string | null {
-  const raw = process.env.GEMINI_API_KEY?.trim().replace(/^["']|["']$/g, '');
-  if (!raw || raw === 'MY_GEMINI_API_KEY') {
+function sanitizeKey(raw: string | undefined): string | null {
+  const cleaned = raw?.trim().replace(/^["']|["']$/g, '');
+  if (!cleaned || cleaned === 'MY_GEMINI_API_KEY') {
     return null;
   }
-  return raw;
+  return cleaned;
 }
 
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = getCleanApiKey();
-  if (!apiKey) {
-    return null;
+function getConfiguredApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_BACKUP,
+    ...(process.env.GEMINI_API_KEYS ? process.env.GEMINI_API_KEYS.split(',') : []),
+  ];
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const raw of candidates) {
+    const k = sanitizeKey(raw);
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      valid.push(k);
+    }
   }
+  return valid;
+}
+
+let activeKeyCursor = 0;
+
+function createGeminiClientForKey(apiKey: string, apiVersion?: 'v1beta'): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      ...(apiVersion ? { apiVersion } : {}),
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
   });
 }
+
+function isRetryableError(err: unknown): boolean {
+  const errObj = err as { status?: number; message?: string } | null;
+  const status = typeof errObj?.status === 'number' ? errObj.status : undefined;
+  const msg = err instanceof Error ? err.message : String(err);
+  if (status && [404, 408, 429, 500, 502, 503, 504].includes(status)) {
+    return true;
+  }
+  return (
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('DEADLINE_EXCEEDED') ||
+    msg.includes('INTERNAL') ||
+    msg.includes('NOT_FOUND') ||
+    msg.includes('429') ||
+    msg.includes('503') ||
+    msg.includes('fetch failed') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('ETIMEDOUT')
+  );
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runWithAiResilience<T>(
+  models: string[],
+  task: (ai: GoogleGenAI, model: string) => Promise<T>,
+  options?: { apiVersion?: 'v1beta' }
+): Promise<T> {
+  const keys = getConfiguredApiKeys();
+  if (keys.length === 0) {
+    throw new Error('NO_GEMINI_KEY_CONFIGURED');
+  }
+
+  let lastError: unknown;
+  const startIdx = activeKeyCursor % keys.length;
+
+  for (let kOffset = 0; kOffset < keys.length; kOffset++) {
+    const keyIndex = (startIdx + kOffset) % keys.length;
+    const ai = createGeminiClientForKey(keys[keyIndex], options?.apiVersion);
+
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+      const model = models[mIdx];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const result = await task(ai, model);
+          activeKeyCursor = keyIndex;
+          return result;
+        } catch (err) {
+          lastError = err;
+          if (!isRetryableError(err)) {
+            break;
+          }
+          if (attempt === 0) {
+            await sleepMs(300);
+          }
+        }
+      }
+    }
+  }
+
+  throw lastError;
+}
+
+interface TtlEntry<V> {
+  value: V;
+  expiresAt: number;
+}
+
+function createTtlCache<V>(maxEntries: number, ttlMs: number) {
+  const map = new Map<string, TtlEntry<V>>();
+  return {
+    get(key: string): V | null {
+      const entry = map.get(key);
+      if (!entry) return null;
+      if (Date.now() > entry.expiresAt) {
+        map.delete(key);
+        return null;
+      }
+      return entry.value;
+    },
+    set(key: string, value: V) {
+      if (map.size >= maxEntries) {
+        const firstKey = map.keys().next().value;
+        if (firstKey !== undefined) map.delete(firstKey);
+      }
+      map.set(key, { value, expiresAt: Date.now() + ttlMs });
+    },
+  };
+}
+
+const chatCache = createTtlCache<string>(80, 10 * 60 * 1000);
+const ttsCache = createTtlCache<{ audioBase64: string; mimeType: string }>(30, 10 * 60 * 1000);
 
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const errObj = err as { status?: number; code?: number | string; message?: string } | null;
@@ -133,7 +245,7 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    const hasAi = Boolean(getCleanApiKey());
+    const hasAi = getConfiguredApiKeys().length > 0;
     res.json({ status: 'ok', aiConfigured: hasAi });
   });
 
@@ -150,8 +262,7 @@ async function startServer() {
         return;
       }
 
-      const ai = createGeminiClient();
-      if (!ai) {
+      if (getConfiguredApiKeys().length === 0) {
         res.status(503).json({
           error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable live AI agronomy.',
         });
@@ -216,18 +327,38 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
         },
       ];
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction,
-        },
-      });
+      const cacheKey =
+        trimmedHistory.length === 0
+          ? `${language}|${location}|${cropContext}|${isDetailed}|${cleanMessage}`
+          : null;
+      if (cacheKey) {
+        const cachedReply = chatCache.get(cacheKey);
+        if (cachedReply) {
+          res.json({ reply: cachedReply });
+          return;
+        }
+      }
+
+      const response = await runWithAiResilience(
+        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        (ai, model) =>
+          ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction,
+            },
+          })
+      );
 
       const reply = response.text?.trim();
       if (!reply) {
         res.status(502).json({ error: 'Empty response received from AI assistant.' });
         return;
+      }
+
+      if (cacheKey) {
+        chatCache.set(cacheKey, reply);
       }
 
       res.json({ reply });
@@ -271,8 +402,7 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
         return;
       }
 
-      const ai = createGeminiClient();
-      if (!ai) {
+      if (getConfiguredApiKeys().length === 0) {
         res.status(503).json({
           error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable voice transcription.',
         });
@@ -280,22 +410,27 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
       }
 
       const targetLang = INDIA_AI_LANGUAGE_MAP[String(language)] || 'English or Hindi';
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-transcribe',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: baseMime,
-                data: cleanBase64,
-              },
+      const response = await runWithAiResilience(
+        ['gemini-3.5-transcribe', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        (ai, model) =>
+          ai.models.generateContent({
+            model,
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: baseMime,
+                    data: cleanBase64,
+                  },
+                },
+                {
+                  text: `Transcribe the spoken agricultural question accurately as spoken (hint language: ${targetLang}). Return ONLY the plain transcript text without quotation marks or extra labels. If there is only silence or background noise with no speech, return an empty string.`,
+                },
+              ],
             },
-            {
-              text: `Transcribe the spoken agricultural question accurately as spoken (hint language: ${targetLang}). Return ONLY the plain transcript text without quotation marks or extra labels.`,
-            },
-          ],
-        },
-      });
+          }),
+        { apiVersion: 'v1beta' }
+      );
 
       const transcript = response.text?.trim() ?? '';
       if (!transcript) {
@@ -318,22 +453,12 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
         return;
       }
 
-      const apiKey = getCleanApiKey();
-      if (!apiKey) {
+      if (getConfiguredApiKeys().length === 0) {
         res.status(503).json({
           error: 'GEMINI_API_KEY is not configured for voice audio playback.',
         });
         return;
       }
-      const ttsAi = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          apiVersion: 'v1beta',
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
 
       const cleaned = text
         .replace(/[*_`#>-]+/g, ' ')
@@ -347,24 +472,36 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
       }
 
       const targetLang = INDIA_AI_LANGUAGE_MAP[String(language)] || 'English';
+      const ttsKey = `${targetLang}|${spokenText}`;
+      const cachedTts = ttsCache.get(ttsKey);
+      if (cachedTts) {
+        res.json(cachedTts);
+        return;
+      }
+
       const promptText = `(${targetLang}) ${spokenText}`;
-      const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: promptText }],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Kore' },
+      const response = await runWithAiResilience(
+        ['gemini-3.8-flash-lite-tts'],
+        (ttsAi, model) =>
+          ttsAi.models.generateContent({
+            model,
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: promptText }],
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Kore' },
+                },
+              },
             },
-          },
-        },
-      });
+          }),
+        { apiVersion: 'v1beta' }
+      );
 
       const parts = response.candidates?.[0]?.content?.parts ?? [];
       const audioPart = parts.find((p) => p.inlineData?.data);
@@ -373,10 +510,12 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
         return;
       }
 
-      res.json({
+      const payload = {
         audioBase64: audioPart.inlineData.data,
         mimeType: audioPart.inlineData.mimeType || 'audio/wav',
-      });
+      };
+      ttsCache.set(ttsKey, payload);
+      res.json(payload);
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
@@ -404,8 +543,7 @@ Give clear, structured, actionable guidance covering soil, dosage (per acre), ir
         return;
       }
 
-      const ai = createGeminiClient();
-      if (!ai) {
+      if (getConfiguredApiKeys().length === 0) {
         res.status(503).json({
           error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable live AI crop disease scanning.',
         });
@@ -419,45 +557,49 @@ Crop hint: ${typeof cropName === 'string' && cropName ? cropName : 'Not specifie
 Farmer observed symptoms: ${typeof symptoms === 'string' && symptoms ? symptoms : 'None described'}.
 Provide all text fields in ${targetLang}. If the image is not a plant or is unclear, state that clearly in diseaseName and recommend retaking a well-lit close-up leaf photo.`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: safeMime,
-                data: cleanBase64,
+      const response = await runWithAiResilience(
+        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        (ai, model) =>
+          ai.models.generateContent({
+            model,
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: safeMime,
+                    data: cleanBase64,
+                  },
+                },
+                { text: prompt },
+              ],
+            },
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  diseaseName: { type: Type.STRING },
+                  affectedCrop: { type: Type.STRING },
+                  severity: { type: Type.STRING },
+                  confidenceNote: { type: Type.STRING },
+                  symptomsObserved: { type: Type.STRING },
+                  organicTreatment: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  chemicalTreatment: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  preventiveMeasures: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                },
               },
             },
-            { text: prompt },
-          ],
-        },
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              diseaseName: { type: Type.STRING },
-              affectedCrop: { type: Type.STRING },
-              severity: { type: Type.STRING },
-              confidenceNote: { type: Type.STRING },
-              symptomsObserved: { type: Type.STRING },
-              organicTreatment: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              chemicalTreatment: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              preventiveMeasures: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-            },
-          },
-        },
-      });
+          })
+      );
 
       let parsed: Record<string, unknown>;
       try {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -34,8 +34,15 @@ import {
   INITIAL_COMMUNITY_POSTS,
   MANDI_RECORDS,
   MARKETPLACE_PRODUCTS,
-  WEATHER_7_DAY,
 } from '../data/platformData';
+import {
+  getCropSpecificAdvisory,
+  getRegionalMandiRecords,
+  getRegionalWeather7Day,
+  getSoilQuickPicks,
+  getStateAgroProfile,
+  SoilCategory,
+} from '../data/regionalAgronomy';
 import { IconRenderer } from './IconRenderer';
 import { ProductVisualCard } from './ProductVisualFallback';
 
@@ -56,8 +63,13 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
   onToggleWishlist,
   onOpenVoiceAi,
 }) => {
-  // Interactive inline homepage states
-  const [quickCropRec, setQuickCropRec] = useState<'Black Cotton' | 'Alluvial' | 'Red Loamy'>('Black Cotton');
+  const { parsed, profile } = useMemo(() => getStateAgroProfile(location), [location]);
+  const regionalWeather = useMemo(() => getRegionalWeather7Day(location), [location]);
+  const regionalMandis = useMemo(() => getRegionalMandiRecords(location, MANDI_RECORDS), [location]);
+
+  // Interactive inline homepage states synced when user changes place
+  const [quickCropRec, setQuickCropRec] = useState<SoilCategory>(profile.soilType);
+  const [quickWeatherCrop, setQuickWeatherCrop] = useState<string>(profile.defaultCrop);
   const [quickAcres, setQuickAcres] = useState(4);
   const [quickExpenseAcres, setQuickExpenseAcres] = useState(5);
   const [quickYieldQ, setQuickYieldQ] = useState(20);
@@ -65,12 +77,30 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
   const [mandiFilter, setMandiFilter] = useState('All');
   const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
-  const filteredMandis =
-    mandiFilter === 'All'
-      ? MANDI_RECORDS.slice(0, 5)
-      : MANDI_RECORDS.filter((m) => m.crop.toLowerCase().includes(mandiFilter.toLowerCase()));
+  useEffect(() => {
+    setQuickCropRec(profile.soilType);
+    setQuickWeatherCrop(profile.defaultCrop);
+  }, [profile.soilType, profile.defaultCrop, location]);
 
-  const estRevenue = quickExpenseAcres * quickYieldQ * 2600;
+  const homeCropAdvisory = useMemo(
+    () => getCropSpecificAdvisory(quickWeatherCrop, location, regionalWeather),
+    [quickWeatherCrop, location, regionalWeather]
+  );
+
+  const soilPickData = useMemo(
+    () => getSoilQuickPicks(quickCropRec, location),
+    [quickCropRec, location]
+  );
+
+  const filteredMandis = useMemo(() => {
+    const list =
+      mandiFilter === 'All'
+        ? regionalMandis
+        : regionalMandis.filter((m) => m.crop.toLowerCase().includes(mandiFilter.toLowerCase()));
+    return list.slice(0, 5);
+  }, [mandiFilter, regionalMandis]);
+
+  const estRevenue = quickExpenseAcres * quickYieldQ * (regionalMandis[0]?.modalPrice || 2600);
   const estCost = quickExpenseAcres * 12500;
   const estProfit = estRevenue - estCost;
 
@@ -171,7 +201,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-[#15803D]">
-                Demo Climate Telemetry · {location}
+                Demo Regional Climate Telemetry · {location}
               </p>
               <h2 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
                 Weather Forecast &amp; Spray Advisory
@@ -188,7 +218,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-            {WEATHER_7_DAY.map((d) => (
+            {regionalWeather.map((d) => (
               <div key={d.day} className="bg-white border border-[#DCE4D7] rounded-xl p-3.5 space-y-2">
                 <div className="flex justify-between text-xs">
                   <span className="font-bold text-[#132217]">{d.day}</span>
@@ -209,6 +239,40 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               </div>
             ))}
           </div>
+
+          {/* Live Regional Crop Advisory Snapshot */}
+          <div className="bg-white border border-[#DCE4D7] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 flex-1 min-w-[240px]">
+              <p className="text-xs font-bold text-[#15803D]">
+                Crop Advisory for {parsed.place} ({homeCropAdvisory.riskLevel} · {homeCropAdvisory.crop})
+              </p>
+              <p className="text-xs text-[#3D4E42] leading-relaxed">
+                {homeCropAdvisory.riskHeadline} {homeCropAdvisory.sprayWindowAlert}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                aria-label="Quick crop advisory selector"
+                value={homeCropAdvisory.crop}
+                onChange={(e) => setQuickWeatherCrop(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#DCE4D7] bg-[#FAFAF7] text-xs font-semibold text-[#132217]"
+              >
+                {profile.primaryCrops.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+                {!profile.primaryCrops.includes('Wheat') && <option value="Wheat">Wheat</option>}
+                {!profile.primaryCrops.includes('Paddy (Rice)') && <option value="Paddy (Rice)">Paddy (Rice)</option>}
+                {!profile.primaryCrops.includes('Cotton') && <option value="Cotton">Cotton</option>}
+              </select>
+              <button
+                type="button"
+                onClick={() => onNavigate('weather')}
+                className="px-3 py-1.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+              >
+                Full Crop Plan
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -217,12 +281,14 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
         <div className="max-w-[1280px] mx-auto px-4 lg:px-8 space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-[#B45309]">Demo Mandi Feed · Sample APMC Rates</p>
+              <p className="text-xs font-semibold text-[#B45309]">
+                Demo Mandi Feed · Near {parsed.place}, {parsed.state}
+              </p>
               <h2 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
                 Mandi Prices &amp; Best Market Suggestions
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {['All', 'Wheat', 'Onion', 'Paddy', 'Soybean'].map((crop) => (
                 <button
                   key={crop}
@@ -414,15 +480,16 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               <h2 className="font-display font-bold text-xl text-[#132217]">12. Crop Recommendation</h2>
               <select
                 value={quickCropRec}
-                onChange={(e) => setQuickCropRec(e.target.value as typeof quickCropRec)}
+                onChange={(e) => setQuickCropRec(e.target.value as SoilCategory)}
                 className="w-full px-3 py-2 rounded-lg border border-[#DCE4D7] text-xs font-semibold bg-[#FAFAF7]"
               >
-                <option>Black Cotton</option>
-                <option>Alluvial</option>
-                <option>Red Loamy</option>
+                <option value="Black Cotton">Black Cotton</option>
+                <option value="Alluvial">Alluvial</option>
+                <option value="Red Loamy">Red Loamy</option>
+                <option value="Sandy">Sandy</option>
               </select>
               <p className="text-xs text-[#47544B] leading-relaxed">
-                Top Rabi picks for <strong>{quickCropRec}</strong> soil: Sharbati Wheat, Desi Chickpea JG-14, and Bhima Shakti Onion.
+                {soilPickData.headline} Top picks: <strong>{soilPickData.crops.map((c) => c.crop).join(', ')}</strong>.
               </p>
             </div>
             <button type="button" onClick={() => onNavigate('crop-soil')} className="text-xs font-semibold text-[#15803D] hover:underline text-left">
@@ -637,11 +704,11 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               <Satellite className="w-6 h-6 text-[#15803D]" />
               <h2 className="font-display font-bold text-xl text-[#132217]">20. Satellite &amp; IoT Smart Farm</h2>
               <p className="text-xs text-[#47544B] leading-relaxed">
-                Inspect plot-level NDVI canopy vigor, root-zone IoT soil moisture sensors, and automated drip valve schedules.
+                Inspect plot-level NDVI canopy vigor, root-zone IoT soil moisture sensors, and automated drip schedules for <strong>{parsed.place}</strong>.
               </p>
               <div className="p-3 rounded-xl bg-white border border-[#E8EFE4] text-xs font-mono flex justify-between tabular-nums">
-                <span>NDVI Avg: <strong className="text-[#15803D]">0.72</strong></span>
-                <span>Moisture: <strong className="text-sky-700">34%</strong></span>
+                <span>NDVI Avg: <strong className="text-[#15803D]">{profile.ndviBase}</strong></span>
+                <span>Moisture: <strong className="text-sky-700">{profile.moistureBase}%</strong></span>
               </div>
             </div>
             <button type="button" onClick={() => onNavigate('tech')} className="text-xs font-semibold text-[#15803D] hover:underline text-left">
@@ -704,7 +771,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           </div>
           <div className="lg:col-span-3 flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-2">
             <div className="lg:text-right">
-              <p className="text-xs text-[#5A6B5F]">Est. Net Profit (₹2,600/q)</p>
+              <p className="text-xs text-[#5A6B5F]">Est. Net Profit (₹{(regionalMandis[0]?.modalPrice || 2600).toLocaleString('en-IN')}/q)</p>
               <p className="font-mono font-bold text-2xl text-[#15803D] tabular-nums">
                 ₹{estProfit.toLocaleString('en-IN')}
               </p>

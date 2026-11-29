@@ -14,6 +14,7 @@ import {
 import { LanguageCode, PageId } from '../types';
 import { INDIA_LANGUAGES } from '../data/translations';
 import {
+  fetchAiJsonWithRetry,
   requestTtsAudio,
   speakWithBrowserFallback,
   stopBrowserSpeech,
@@ -74,6 +75,7 @@ export const VoiceAiAssistant: React.FC<VoiceAiAssistantProps> = ({
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -148,7 +150,7 @@ export const VoiceAiAssistant: React.FC<VoiceAiAssistantProps> = ({
     }
   };
 
-  const askDetailedQuestion = async (rawQuery: string) => {
+  const askDetailedQuestion = async (rawQuery: string, isRetry = false) => {
     const clean = rawQuery.trim();
     if (!clean || loadingReply) return;
 
@@ -157,34 +159,30 @@ export const VoiceAiAssistant: React.FC<VoiceAiAssistantProps> = ({
       .slice(-6)
       .map((t) => ({ role: t.role, text: t.text }));
 
-    const userTurn: VoiceTurn = { id: `u-${Date.now()}`, role: 'user', text: clean };
-    setTurns((prev) => [...prev, userTurn]);
-    setQuestion('');
+    if (!isRetry) {
+      const userTurn: VoiceTurn = { id: `u-${Date.now()}`, role: 'user', text: clean };
+      setTurns((prev) => [...prev, userTurn]);
+      setQuestion('');
+    }
     setLoadingReply(true);
     setError(null);
+    setLastFailedQuestion(null);
 
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { ok, data } = await fetchAiJsonWithRetry<{ reply?: string; error?: string }>(
+        '/api/ai/chat',
+        {
           message: clean,
           history: historyForApi,
           language,
           location,
           cropContext: 'Crops, Crop Medicines, Fertilizers & Farm Machinery',
           detailed: detailedMode,
-        }),
-      });
-      const raw = await res.text();
-      let data: { reply?: string; error?: string } = {};
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        data = {};
-      }
+        }
+      );
 
-      if (!res.ok || !data.reply) {
+      if (!ok || !data.reply) {
+        setLastFailedQuestion(clean);
         setError(data.error || 'Could not get detailed explanation right now.');
         return;
       }
@@ -200,6 +198,7 @@ export const VoiceAiAssistant: React.FC<VoiceAiAssistantProps> = ({
         void playTurnAudio(modelTurn);
       }
     } catch {
+      setLastFailedQuestion(clean);
       setError('Network issue while contacting KrishiConnect Voice AI.');
     } finally {
       setLoadingReply(false);
@@ -477,8 +476,17 @@ export const VoiceAiAssistant: React.FC<VoiceAiAssistantProps> = ({
               )}
 
               {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
-                  {error}
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-center justify-between gap-3">
+                  <span>{error}</span>
+                  {lastFailedQuestion && (
+                    <button
+                      type="button"
+                      onClick={() => void askDetailedQuestion(lastFailedQuestion, true)}
+                      className="px-2.5 py-1 rounded-lg bg-red-700 text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                  )}
                 </div>
               )}
               <div ref={scrollEndRef} />

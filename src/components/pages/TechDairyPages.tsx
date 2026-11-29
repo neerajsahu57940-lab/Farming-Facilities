@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Activity,
   ArrowLeft,
   Cpu,
   Map,
+  MapPin,
   Milk,
   Radio,
   Satellite,
@@ -12,34 +13,83 @@ import {
 } from 'lucide-react';
 import { BookingTab, PageId } from '../../types';
 import { GENERATED_IMAGES } from '../../data/platformData';
+import { getStateAgroProfile } from '../../data/regionalAgronomy';
 
-export const TechPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) => void }> = ({
-  onNavigate,
-}) => {
+export const TechPage: React.FC<{
+  location: string;
+  onOpenLocationPicker: () => void;
+  onNavigate: (page: PageId, tab?: BookingTab) => void;
+}> = ({ location, onOpenLocationPicker, onNavigate }) => {
   const [selectedZone, setSelectedZone] = useState<'A' | 'B' | 'C' | 'D'>('B');
   const [dripActive, setDripActive] = useState(true);
 
-  const zones = {
-    A: { name: 'Plot A · North Wheat', ndvi: 0.78, moisture: 38, status: 'Healthy Canopy' },
-    B: { name: 'Plot B · Central Cotton', ndvi: 0.54, moisture: 22, status: 'Mild Water Stress' },
-    C: { name: 'Plot C · East Gram', ndvi: 0.72, moisture: 35, status: 'Nominal Growth' },
-    D: { name: 'Plot D · South Onion', ndvi: 0.81, moisture: 42, status: 'Peak Vigor' },
-  };
+  const { parsed, profile } = useMemo(() => getStateAgroProfile(location), [location]);
+
+  const zones = useMemo(() => {
+    const c1 = profile.primaryCrops[0] || 'Wheat';
+    const c2 = profile.primaryCrops[1] || 'Cotton';
+    const c3 = profile.primaryCrops[2] || 'Pulses';
+    const c4 = profile.primaryCrops[3] || 'Vegetables';
+    const baseN = profile.ndviBase;
+    const baseM = profile.moistureBase;
+    return {
+      A: {
+        short: c1.split(' ')[0],
+        name: `Plot A · North ${c1}`,
+        ndvi: Number(Math.min(0.89, baseN + 0.05).toFixed(2)),
+        moisture: Math.min(48, baseM + 4),
+        status: 'Healthy Canopy',
+      },
+      B: {
+        short: c2.split(' ')[0],
+        name: `Plot B · Central ${c2}`,
+        ndvi: Number(Math.max(0.45, baseN - 0.16).toFixed(2)),
+        moisture: Math.max(18, baseM - 10),
+        status: baseM < 30 ? 'Irrigation Priority' : 'Mild Water Stress',
+      },
+      C: {
+        short: c3.split(' ')[0],
+        name: `Plot C · East ${c3}`,
+        ndvi: Number(baseN.toFixed(2)),
+        moisture: baseM,
+        status: 'Nominal Growth',
+      },
+      D: {
+        short: c4.split(' ')[0],
+        name: `Plot D · South ${c4}`,
+        ndvi: Number(Math.min(0.91, baseN + 0.08).toFixed(2)),
+        moisture: Math.min(50, baseM + 7),
+        status: 'Peak Vigor',
+      },
+    };
+  }, [profile]);
 
   const active = zones[selectedZone];
 
   return (
     <div className="max-w-[1240px] mx-auto px-4 lg:px-8 py-8 pb-24 space-y-6">
-      <div>
-        <button type="button" onClick={() => onNavigate('home')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3">
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <button type="button" onClick={() => onNavigate('home')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3">
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+          </button>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
+            Satellite NDVI, Farm Mapping &amp; IoT Smart Irrigation
+          </h1>
+          <p className="text-xs text-[#5A6B5F] mt-1">
+            Regional simulation for {parsed.place}, {parsed.state} ({profile.soilType} Zone) · Click field zones to inspect NDVI &amp; moisture
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenLocationPicker}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DCE4D7] bg-white hover:border-[#15803D] text-xs font-semibold text-[#132217] cursor-pointer"
+        >
+          <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+          <span className="max-w-[210px] truncate">{location}</span>
+          <span className="text-[#15803D]">Change</span>
         </button>
-        <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
-          Satellite NDVI, Farm Mapping &amp; IoT Smart Irrigation
-        </h1>
-        <p className="text-xs text-[#5A6B5F] mt-1">
-          Interactive precision farming simulation · Click field zones to inspect NDVI canopy &amp; sensor moisture readings
-        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -48,7 +98,7 @@ export const TechPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) =
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Satellite className="w-5 h-5 text-[#15803D]" />
-              <h2 className="font-display font-bold text-lg text-[#132217]">Interactive NDVI Plot Map</h2>
+              <h2 className="font-display font-bold text-lg text-[#132217]">Interactive NDVI Plot Map ({parsed.place})</h2>
             </div>
             <span className="text-xs font-mono text-[#5A6B5F]">8.5 Acres Mapped</span>
           </div>
@@ -56,23 +106,23 @@ export const TechPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) =
           <svg viewBox="0 0 500 260" className="w-full rounded-xl border border-[#DCE4D7] bg-[#E8EFE4]">
             <g onClick={() => setSelectedZone('A')} className="cursor-pointer">
               <rect x="20" y="20" width="220" height="105" rx="8" fill="#15803D" opacity={selectedZone === 'A' ? 0.95 : 0.78} stroke="#FFFFFF" strokeWidth="3" />
-              <text x="130" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot A · Wheat</text>
-              <text x="130" y="88" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI 0.78</text>
+              <text x="130" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot A · {zones.A.short}</text>
+              <text x="130" y="88" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI {zones.A.ndvi}</text>
             </g>
             <g onClick={() => setSelectedZone('B')} className="cursor-pointer">
               <rect x="255" y="20" width="225" height="105" rx="8" fill="#D97706" opacity={selectedZone === 'B' ? 0.95 : 0.78} stroke="#FFFFFF" strokeWidth="3" />
-              <text x="367" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot B · Cotton</text>
-              <text x="367" y="88" textAnchor="middle" fill="#FEF3C7" fontSize="11" fontFamily="monospace">NDVI 0.54 (Stress)</text>
+              <text x="367" y="68" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot B · {zones.B.short}</text>
+              <text x="367" y="88" textAnchor="middle" fill="#FEF3C7" fontSize="11" fontFamily="monospace">NDVI {zones.B.ndvi} (Stress)</text>
             </g>
             <g onClick={() => setSelectedZone('C')} className="cursor-pointer">
               <rect x="20" y="138" width="220" height="102" rx="8" fill="#16A34A" opacity={selectedZone === 'C' ? 0.95 : 0.78} stroke="#FFFFFF" strokeWidth="3" />
-              <text x="130" y="185" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot C · Gram</text>
-              <text x="130" y="205" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI 0.72</text>
+              <text x="130" y="185" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot C · {zones.C.short}</text>
+              <text x="130" y="205" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI {zones.C.ndvi}</text>
             </g>
             <g onClick={() => setSelectedZone('D')} className="cursor-pointer">
               <rect x="255" y="138" width="225" height="102" rx="8" fill="#166534" opacity={selectedZone === 'D' ? 0.95 : 0.78} stroke="#FFFFFF" strokeWidth="3" />
-              <text x="367" y="185" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot D · Onion</text>
-              <text x="367" y="205" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI 0.81</text>
+              <text x="367" y="185" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="bold">Plot D · {zones.D.short}</text>
+              <text x="367" y="205" textAnchor="middle" fill="#DCFCE7" fontSize="11" fontFamily="monospace">NDVI {zones.D.ndvi}</text>
             </g>
           </svg>
         </div>
@@ -82,7 +132,7 @@ export const TechPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) =
           <div className="bg-white border border-[#DCE4D7] rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-[#5A6B5F]">Selected Zone Telemetry (Demo)</p>
+                <p className="text-xs text-[#5A6B5F]">Selected Zone Telemetry (Demo · {parsed.place})</p>
                 <h2 className="font-display font-bold text-xl text-[#132217]">{active.name}</h2>
               </div>
               <Activity className="w-5 h-5 text-[#15803D]" />
@@ -127,7 +177,7 @@ export const TechPage: React.FC<{ onNavigate: (page: PageId, tab?: BookingTab) =
               <p className="text-sm font-bold text-[#132217] flex items-center gap-1.5">
                 <Map className="w-4 h-4 text-[#15803D]" /> Variable-Rate Drone Spray
               </p>
-              <p className="text-xs text-[#5A6B5F]">Target stressed Plot B directly via drone</p>
+              <p className="text-xs text-[#5A6B5F]">Target stressed {zones.B.short} Plot B in {parsed.place}</p>
             </div>
             <button
               type="button"

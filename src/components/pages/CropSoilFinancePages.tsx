@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   Calculator,
@@ -6,47 +6,94 @@ import {
   Droplet,
   FlaskConical,
   Layers,
+  MapPin,
   RefreshCw,
   Wheat,
 } from 'lucide-react';
 import { PageId } from '../../types';
+import {
+  getSoilQuickPicks,
+  getStateAgroProfile,
+  SoilCategory,
+} from '../../data/regionalAgronomy';
 
-export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({ onNavigate }) => {
+export const CropSoilPage: React.FC<{
+  location: string;
+  onOpenLocationPicker: () => void;
+  onNavigate: (page: PageId) => void;
+}> = ({ location, onOpenLocationPicker, onNavigate }) => {
+  const { parsed, profile } = useMemo(() => getStateAgroProfile(location), [location]);
+
   const [season, setSeason] = useState<'Rabi' | 'Kharif' | 'Zaid'>('Rabi');
-  const [soilType, setSoilType] = useState<'Alluvial' | 'Black Cotton' | 'Red Loamy' | 'Sandy'>('Black Cotton');
+  const [soilType, setSoilType] = useState<SoilCategory>(profile.soilType);
   const [acres, setAcres] = useState(4);
-  const [soilN, setSoilN] = useState(210);
-  const [soilP, setSoilP] = useState(18);
-  const [soilK, setSoilK] = useState(240);
-  const [soilPh, setSoilPh] = useState(7.3);
+  const [soilN, setSoilN] = useState(profile.soilN);
+  const [soilP, setSoilP] = useState(profile.soilP);
+  const [soilK, setSoilK] = useState(profile.soilK);
+  const [soilPh, setSoilPh] = useState(profile.soilPh);
   const [fertCrop, setFertCrop] = useState<'Wheat' | 'Paddy' | 'Soybean' | 'Cotton' | 'Maize'>('Wheat');
+
+  useEffect(() => {
+    setSoilType(profile.soilType);
+    setSoilN(profile.soilN);
+    setSoilP(profile.soilP);
+    setSoilK(profile.soilK);
+    setSoilPh(profile.soilPh);
+    const def = profile.defaultCrop.toLowerCase();
+    if (def.includes('paddy')) setFertCrop('Paddy');
+    else if (def.includes('cotton')) setFertCrop('Cotton');
+    else if (def.includes('soy')) setFertCrop('Soybean');
+    else if (def.includes('maize')) setFertCrop('Maize');
+    else setFertCrop('Wheat');
+  }, [location, profile]);
 
   const recommendations = useMemo(() => {
     if (season === 'Rabi') {
-      return soilType === 'Black Cotton'
-        ? [
-            { crop: 'Lokwan / Sharbati Wheat', yieldEst: '20–23 q/acre', duration: '125–135 days', note: 'High protein milling demand in MP/MH mandis' },
-            { crop: 'Desi Chickpea (Chana JG-14)', yieldEst: '8–10 q/acre', duration: '110 days', note: 'Fixes atmospheric nitrogen; low irrigation need' },
-            { crop: 'Rabi Onion (Bhima Shakti)', yieldEst: '110–130 q/acre', duration: '130 days', note: 'Ideal for storage & post-March market rates' },
-          ]
-        : [
-            { crop: 'HD-3226 Wheat', yieldEst: '22–25 q/acre', duration: '140 days', note: 'Rust-resistant cultivar suited for irrigated loam' },
-            { crop: 'Mustard (RH-749)', yieldEst: '9–11 q/acre', duration: '135 days', note: 'High oil content (41%), minimal water requirement' },
-            { crop: 'Potato (Kufri Jyoti)', yieldEst: '100–120 q/acre', duration: '95 days', note: 'Strong winter cash crop with short cycle' },
-          ];
+      return getSoilQuickPicks(soilType, location).crops;
     }
     if (season === 'Kharif') {
       return [
-        { crop: 'Soybean (JS-9560)', yieldEst: '8–10 q/acre', duration: '95 days', note: 'Short-duration Kharif oilseed leaving timely Rabi window' },
-        { crop: 'Basmati Paddy (PB-1121)', yieldEst: '18–21 q/acre', duration: '135 days', note: 'High export price realization with AWD irrigation' },
-        { crop: 'Bt Cotton / Hybrid Maize', yieldEst: '12–15 q/acre', duration: '150 days', note: 'Best paired with drip fertigation in black soil' },
+        {
+          crop: `${profile.rotation.kharif}`,
+          yieldEst: 'Regional Lead',
+          duration: '105–145 days',
+          note: `Recommended Kharif system for ${parsed.place}, ${parsed.state} (${soilType} belt)`,
+        },
+        {
+          crop: 'Soybean (JS-9560) / Groundnut',
+          yieldEst: '8–11 q/acre',
+          duration: '95 days',
+          note: 'Short-duration Kharif oilseed leaving timely Rabi sowing window',
+        },
+        {
+          crop: 'Direct-Seeded Paddy / Hybrid Maize',
+          yieldEst: '18–22 q/acre',
+          duration: '125 days',
+          note: 'Cuts nursery water & labor cost in medium-to-heavy soils',
+        },
       ];
     }
     return [
-      { crop: 'Summer Moong (Green Gram)', yieldEst: '5–6 q/acre', duration: '65 days', note: 'Bonus summer legume improving soil organic carbon' },
-      { crop: 'Watermelon / Muskmelon', yieldEst: '90–110 q/acre', duration: '75 days', note: 'High summer demand with mulching + drip' },
+      {
+        crop: `${profile.rotation.zaid}`,
+        yieldEst: 'Regional Zaid',
+        duration: '65–80 days',
+        note: `Tailored summer option for ${parsed.place} (${parsed.state})`,
+      },
+      {
+        crop: 'Summer Moong (SML-668 / Pusa Vishal)',
+        yieldEst: '5–6 q/acre',
+        duration: '65 days',
+        note: 'Bonus summer legume improving soil organic carbon & residual nitrogen',
+      },
+      {
+        crop: 'Watermelon / Muskmelon (Mulched Drip)',
+        yieldEst: '90–110 q/acre',
+        duration: '75 days',
+        note: 'High summer demand with silver-black plastic mulch + drip',
+      },
     ];
-  }, [season, soilType]);
+  }, [season, soilType, location, profile.rotation, parsed.place, parsed.state]);
 
   const fertCalc = useMemo(() => {
     const targetMap: Record<typeof fertCrop, { n: number; p: number; k: number }> = {
@@ -74,29 +121,41 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
   }, [fertCrop, acres, soilN]);
 
   const cropCalendarStages = [
-    { week: 'Week 1–2', stage: 'Basal Dose & Sowing', irrigation: 'Pre-sowing palewa', action: 'Apply full DAP + MOP + 1/3 Urea; seed treatment with Trichoderma.' },
-    { week: 'Week 3–4', stage: 'Crown Root Initiation (CRI)', irrigation: 'Critical Irrigation #1 (21 DAS)', action: 'Top-dress 1/3 Urea or spray Nano Urea 4 ml/L; check weeds.' },
-    { week: 'Week 6–8', stage: 'Active Tillering / Vegetative', irrigation: 'Irrigation #2 & #3', action: 'Remaining Urea split; monitor for aphids or fungal rust spots.' },
-    { week: 'Week 11–14', stage: 'Flowering & Grain Filling', irrigation: 'Milk-stage light irrigation', action: 'Spray 0:52:34 NPK (1%) if moisture stress appears.' },
+    { week: 'Week 1–2', stage: 'Basal Dose & Sowing', irrigation: 'Pre-sowing palewa', action: `Apply full DAP + MOP + 1/3 Urea for ${soilType} soil; seed treatment with Trichoderma.` },
+    { week: 'Week 3–4', stage: 'Crown Root / Active Rooting', irrigation: 'Critical Irrigation #1 (21 DAS)', action: 'Top-dress 1/3 Urea or spray Nano Urea 4 ml/L; check weeds.' },
+    { week: 'Week 6–8', stage: 'Active Vegetative / Tillering', irrigation: 'Irrigation #2 & #3', action: `Remaining Urea split in ${parsed.place}; monitor for aphids or fungal spots.` },
+    { week: 'Week 11–14', stage: 'Flowering & Grain/Pod Filling', irrigation: 'Milk-stage light irrigation', action: 'Spray 0:52:34 NPK (1%) if moisture stress appears.' },
     { week: 'Week 17–19', stage: 'Physiological Maturity & Harvest', irrigation: 'Stop irrigation 15 days prior', action: 'Harvest at 14–16% grain moisture; sun-dry to 12% before mandi/storage.' },
   ];
 
   return (
     <div className="max-w-[1240px] mx-auto px-4 lg:px-8 py-8 pb-24 space-y-8">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+          </button>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
+            Crop &amp; Soil Management Suite
+          </h1>
+          <p className="text-xs text-[#5A6B5F] mt-1">
+            Regional profile synced to {parsed.place}, {parsed.state} ({profile.soilType} benchmark · typical pH {profile.soilPh})
+          </p>
+        </div>
+
         <button
           type="button"
-          onClick={() => onNavigate('home')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline mb-3"
+          onClick={onOpenLocationPicker}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DCE4D7] bg-white hover:border-[#15803D] text-xs font-semibold text-[#132217] cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+          <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+          <span className="max-w-[210px] truncate">{location}</span>
+          <span className="text-[#15803D]">Change</span>
         </button>
-        <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#132217]">
-          Crop &amp; Soil Management Suite
-        </h1>
-        <p className="text-xs text-[#5A6B5F] mt-1">
-          Crop recommendation, soil test health interpretation, NPK fertilizer bag calculator, irrigation &amp; crop rotation
-        </p>
       </div>
 
       {/* Crop Recommendation + Soil Health */}
@@ -119,13 +178,13 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
               </select>
               <select
                 value={soilType}
-                onChange={(e) => setSoilType(e.target.value as typeof soilType)}
+                onChange={(e) => setSoilType(e.target.value as SoilCategory)}
                 className="px-3 py-1.5 rounded-lg border border-[#DCE4D7] text-xs font-semibold bg-[#FAFAF7]"
               >
-                <option>Black Cotton</option>
-                <option>Alluvial</option>
-                <option>Red Loamy</option>
-                <option>Sandy</option>
+                <option value="Black Cotton">Black Cotton</option>
+                <option value="Alluvial">Alluvial</option>
+                <option value="Red Loamy">Red Loamy</option>
+                <option value="Sandy">Sandy</option>
               </select>
             </div>
           </div>
@@ -133,7 +192,7 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
           <div className="space-y-3">
             {recommendations.map((rec) => (
               <div key={rec.crop} className="p-4 rounded-xl bg-[#FAFAF7] border border-[#E8EFE4] flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="max-w-lg">
                   <h3 className="font-semibold text-sm text-[#132217]">{rec.crop}</h3>
                   <p className="text-xs text-[#47544B] mt-0.5">{rec.note}</p>
                 </div>
@@ -148,9 +207,12 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
 
         {/* Soil Health Report Card */}
         <div className="lg:col-span-5 bg-white border border-[#DCE4D7] rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Layers className="w-5 h-5 text-[#15803D]" />
-            <h2 className="font-display font-bold text-lg text-[#132217]">Soil Test Report Analyzer</h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#15803D]" />
+              <h2 className="font-display font-bold text-lg text-[#132217]">Soil Test Report Analyzer</h2>
+            </div>
+            <span className="text-[11px] text-[#5A6B5F]">{parsed.state}</span>
           </div>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
@@ -172,7 +234,7 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
           </div>
 
           <div className="p-4 rounded-xl bg-[#F2F5F0] border border-[#DCE4D7] space-y-2 text-xs">
-            <p className="font-semibold text-[#132217]">Soil Diagnostic Summary</p>
+            <p className="font-semibold text-[#132217]">Soil Diagnostic Summary ({parsed.place})</p>
             <p className="text-[#3D4E42]">
               Nitrogen: <strong className="font-mono">{soilN < 280 ? 'Low' : soilN < 560 ? 'Medium' : 'High'}</strong> ·
               Phosphorus: <strong className="font-mono">{soilP < 12 ? 'Low' : soilP < 25 ? 'Medium' : 'High'}</strong> ·
@@ -266,23 +328,23 @@ export const CropSoilPage: React.FC<{ onNavigate: (page: PageId) => void }> = ({
         <div className="lg:col-span-4 bg-[#F2F5F0] border border-[#DCE4D7] rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-2">
             <RefreshCw className="w-5 h-5 text-[#15803D]" />
-            <h2 className="font-display font-bold text-lg text-[#132217]">3-Season Crop Rotation</h2>
+            <h2 className="font-display font-bold text-lg text-[#132217]">3-Season Crop Rotation ({parsed.state})</h2>
           </div>
           <p className="text-xs text-[#47544B] leading-relaxed">
             Rotating cereals with nitrogen-fixing legumes disrupts pest lifecycles and cuts synthetic urea demand by 18–25%.
           </p>
           <div className="space-y-2.5 text-xs">
             <div className="p-3 rounded-xl bg-white border border-[#DCE4D7]">
-              <p className="font-bold text-[#132217]">1. Kharif: Soybean / Moong</p>
-              <p className="text-[#5A6B5F]">Adds 25–35 kg natural root-nodule nitrogen/ha</p>
+              <p className="font-bold text-[#132217]">1. Kharif: {profile.rotation.kharif}</p>
+              <p className="text-[#5A6B5F]">Primary monsoon cycle for {parsed.place}</p>
             </div>
             <div className="p-3 rounded-xl bg-white border border-[#DCE4D7]">
-              <p className="font-bold text-[#132217]">2. Rabi: Wheat / Chickpea</p>
+              <p className="font-bold text-[#132217]">2. Rabi: {profile.rotation.rabi}</p>
               <p className="text-[#5A6B5F]">Utilizes residual moisture and mineralized nitrogen</p>
             </div>
             <div className="p-3 rounded-xl bg-white border border-[#DCE4D7]">
-              <p className="font-bold text-[#132217]">3. Zaid: Dhaincha Green Manure</p>
-              <p className="text-[#5A6B5F]">Plough back at 45 days for humus enrichment</p>
+              <p className="font-bold text-[#132217]">3. Zaid: {profile.rotation.zaid}</p>
+              <p className="text-[#5A6B5F]">Summer cash/cover crop enrichment</p>
             </div>
           </div>
         </div>

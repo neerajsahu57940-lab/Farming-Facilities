@@ -20,8 +20,14 @@ import {
   INDIAN_LOCATIONS,
   INITIAL_COMMUNITY_POSTS,
   INITIAL_NOTIFICATIONS,
+  MANDI_RECORDS,
   MARKETPLACE_PRODUCTS,
 } from './data/platformData';
+import {
+  getRegionalMandiRecords,
+  getRegionalWeather7Day,
+  getStateAgroProfile,
+} from './data/regionalAgronomy';
 import { INDIA_LANGUAGES, TRANSLATIONS } from './data/translations';
 import { Navbar } from './components/Navbar';
 import { HeroSearch } from './components/HeroSearch';
@@ -97,6 +103,48 @@ export default function App() {
 
   const showToast = (msg: string) => {
     setToast(msg);
+  };
+
+  const handleSelectLocation = (newLoc: string) => {
+    setLocation(newLoc);
+    const { parsed, profile } = getStateAgroProfile(newLoc);
+    const forecast = getRegionalWeather7Day(newLoc);
+    const mandis = getRegionalMandiRecords(newLoc, MANDI_RECORDS);
+    const topMandi = mandis[0];
+    const peakRain = [...forecast].sort((a, b) => b.rainProbPct - a.rainProbPct)[0];
+
+    setNotifications((prev) => {
+      const customBookings = prev.filter((n) => n.category === 'Booking');
+      const regionalNotifs: NotificationItem[] = [
+        {
+          id: `n-weather-${Date.now()}`,
+          title: `Weather Alert · ${parsed.place} (Demo)`,
+          detail: `${forecast[0].tempMax}°C today; ${peakRain.day} shows ${peakRain.rainProbPct}% rain chance. ${profile.defaultCrop} spray check active.`,
+          time: 'Updated now',
+          category: 'Weather',
+          read: false,
+        },
+        {
+          id: `n-mandi-${Date.now()}`,
+          title: `Nearby Mandi · ${parsed.state} (Demo)`,
+          detail: topMandi
+            ? `${topMandi.crop} modal rate at ${topMandi.mandiName}: ₹${topMandi.modalPrice.toLocaleString('en-IN')}/${topMandi.unit} (${topMandi.distanceKm} km).`
+            : `Updated sample APMC benchmarks for ${parsed.state}.`,
+          time: 'Updated now',
+          category: 'Mandi',
+          read: false,
+        },
+        {
+          id: `n-scheme-${Date.now()}`,
+          title: `${parsed.state} DBT Highlight`,
+          detail: `${profile.stateSchemeName} (${profile.stateSchemePortal}).`,
+          time: 'Active',
+          category: 'Scheme',
+          read: true,
+        },
+      ];
+      return [...customBookings, ...regionalNotifs];
+    });
   };
 
   useEffect(() => {
@@ -285,10 +333,17 @@ export default function App() {
             location={location}
             onOpenLocationPicker={() => setLocationPickerOpen(true)}
             onNavigate={navigate}
+            onOpenVoiceAi={openVoiceAi}
           />
         )}
 
-        {activePage === 'mandi' && <MandiPage onNavigate={navigate} />}
+        {activePage === 'mandi' && (
+          <MandiPage
+            location={location}
+            onOpenLocationPicker={() => setLocationPickerOpen(true)}
+            onNavigate={navigate}
+          />
+        )}
 
         {activePage === 'marketplace' && (
           <MarketplacePage
@@ -300,9 +355,21 @@ export default function App() {
           />
         )}
 
-        {activePage === 'crop-soil' && <CropSoilPage onNavigate={navigate} />}
+        {activePage === 'crop-soil' && (
+          <CropSoilPage
+            location={location}
+            onOpenLocationPicker={() => setLocationPickerOpen(true)}
+            onNavigate={navigate}
+          />
+        )}
 
-        {activePage === 'schemes' && <SchemesPage onNavigate={navigate} />}
+        {activePage === 'schemes' && (
+          <SchemesPage
+            location={location}
+            onOpenLocationPicker={() => setLocationPickerOpen(true)}
+            onNavigate={navigate}
+          />
+        )}
 
         {activePage === 'finance' && <FinancePage onNavigate={navigate} />}
 
@@ -326,12 +393,20 @@ export default function App() {
           />
         )}
 
-        {activePage === 'tech' && <TechPage onNavigate={navigate} />}
+        {activePage === 'tech' && (
+          <TechPage
+            location={location}
+            onOpenLocationPicker={() => setLocationPickerOpen(true)}
+            onNavigate={navigate}
+          />
+        )}
 
         {activePage === 'dairy' && <DairyPage onNavigate={navigate} />}
 
         {activePage === 'dashboards' && (
           <DashboardsPage
+            location={location}
+            onOpenLocationPicker={() => setLocationPickerOpen(true)}
             user={user}
             bookings={bookings}
             notifications={notifications}
@@ -349,7 +424,7 @@ export default function App() {
         isOpen={locationPickerOpen}
         currentLocation={location}
         onSelectLocation={(loc) => {
-          setLocation(loc);
+          handleSelectLocation(loc);
           showToast(`Location updated to ${loc}`);
         }}
         onClose={() => setLocationPickerOpen(false)}
@@ -361,7 +436,7 @@ export default function App() {
         currentUser={user}
         onLogin={(session) => {
           setUser(session);
-          setLocation(session.location);
+          handleSelectLocation(session.location);
           showToast(`Signed in as ${session.name} (${session.role})`);
         }}
       />

@@ -14,6 +14,7 @@ import {
 import { LanguageCode, PageId } from '../../types';
 import { INDIA_LANGUAGES } from '../../data/translations';
 import {
+  fetchAiJsonWithRetry,
   requestTtsAudio,
   speakWithBrowserFallback,
   stopBrowserSpeech,
@@ -58,6 +59,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -131,7 +133,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     }
   };
 
-  const sendMessage = async (textToSend?: string) => {
+  const sendMessage = async (textToSend?: string, isRetry = false) => {
     const clean = (textToSend ?? input).trim();
     if (!clean || loading) return;
 
@@ -140,34 +142,30 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       .slice(-8)
       .map((m) => ({ role: m.role, text: m.text }));
 
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', text: clean };
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInput('');
+    if (!isRetry) {
+      const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', text: clean };
+      setMessages((prev) => [...prev, userMsg]);
+      if (!textToSend) setInput('');
+    }
     setLoading(true);
     setError(null);
+    setLastFailedQuestion(null);
 
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { ok, data } = await fetchAiJsonWithRetry<{ error?: string; reply?: string }>(
+        '/api/ai/chat',
+        {
           message: clean,
           history: historyForApi,
           language,
           location,
           cropContext,
           detailed: detailedMode,
-        }),
-      });
-      const raw = await res.text();
-      let data: { error?: string; reply?: string } = {};
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        data = {};
-      }
+        }
+      );
 
-      if (!res.ok || !data.reply) {
+      if (!ok || !data.reply) {
+        setLastFailedQuestion(clean);
         setError(data?.error || 'Unable to reach AI assistant.');
       } else {
         const modelMsg: ChatMessage = {
@@ -181,6 +179,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         }
       }
     } catch {
+      setLastFailedQuestion(clean);
       setError('Network error while connecting to the KrishiConnect AI server.');
     } finally {
       setLoading(false);
@@ -463,8 +462,17 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
             )}
 
             {error && (
-              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
-                {error}
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-center justify-between gap-3">
+                <span>{error}</span>
+                {lastFailedQuestion && (
+                  <button
+                    type="button"
+                    onClick={() => void sendMessage(lastFailedQuestion, true)}
+                    className="px-3 py-1 rounded-lg bg-red-700 text-white font-semibold shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
             <div ref={endRef} />
